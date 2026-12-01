@@ -409,7 +409,11 @@ func (a *App) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Host = strings.TrimSpace(req.Host)
 	if req.Host == "" {
-		writeErr(w, 400, errors.New("서버 주소를 입력하세요"))
+		if req.Params.Protocol == "icmp" {
+			writeErr(w, 400, errors.New("대상 주소를 입력하세요"))
+		} else {
+			writeErr(w, 400, errors.New("서버 주소를 입력하세요"))
+		}
 		return
 	}
 	if req.Port == 0 {
@@ -427,8 +431,13 @@ func (a *App) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	req.Params.Criteria = &req.Criteria
+	role, target := "client", net.JoinHostPort(req.Host, fmt.Sprint(req.Port))
+	if req.Params.Protocol == "icmp" {
+		// Ping mode: this PC only, no server program on the other side.
+		role, target = "ping", req.Host
+	}
 	lt := &liveTest{
-		ID: newID(), Role: "client", Target: net.JoinHostPort(req.Host, fmt.Sprint(req.Port)),
+		ID: newID(), Role: role, Target: target,
 		Params: req.Params, Criteria: req.Criteria, StartedAt: time.Now(),
 	}
 	a.live, a.cancel = lt, cancel
@@ -454,7 +463,7 @@ func (a *App) runTest(ctx context.Context, lt *liveTest, req startReq) {
 		return
 	}
 	rec := &Record{
-		ID: lt.ID, Role: "client", CreatedAt: lt.StartedAt, Target: lt.Target,
+		ID: lt.ID, Role: lt.Role, CreatedAt: lt.StartedAt, Target: lt.Target,
 		Result: res, Criteria: req.Criteria, Verdict: engine.Evaluate(res, req.Criteria),
 	}
 	if ctx.Err() != nil {

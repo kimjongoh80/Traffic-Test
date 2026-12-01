@@ -106,6 +106,15 @@
 </ol>
 <div class="tip">반대 방향 성능을 보려면 두 PC의 Mode를 서로 바꿔 한 번 더 테스트하세요. 장비가 한쪽 방향에서만 느린 경우를 찾을 수 있습니다.</div>
 
+<h3>Ping 모드 (PC 한 대로 측정)</h3>
+<p>상대편에 프로그램을 실행할 수 없을 때, ping에 응답하는 장비(스위치, 라우터, 서버, PC)를 대상으로 이 PC 한 대만으로 지연시간, 지터, 손실을 측정합니다.</p>
+<ol>
+  <li><b>Mode</b>에서 <b>Ping</b>을 고르고 <b>대상 주소</b>(IPv4 또는 호스트 이름)를 입력합니다.</li>
+  <li>프리셋을 고르거나 시간, 동시 ping 수, ping 간격(ms), 패킷 크기를 설정합니다. 합격 기준(손실, RTT, 지터)도 넣을 수 있습니다.</li>
+  <li><b>Ping 시작</b>을 누릅니다. 결과는 다른 테스트와 같이 이력, 보고서, CSV로 저장됩니다.</li>
+</ol>
+<div class="tip">1초 안에 응답이 없으면 손실로 셉니다. 대역폭은 상대편 프로그램이 있어야 측정할 수 있어 Ping 모드에서는 응답 데이터량만 참고로 표시합니다. 스위치·라우터는 ping 응답 속도를 제한하는 경우가 많아, 간격을 아주 짧게 하면 장비 정책 때문에 손실이 생길 수 있습니다. 방화벽 설정은 필요 없습니다(대상 장비가 ping에 응답해야 합니다).</div>
+
 <h2 id="settings">5. 설정 항목</h2>
 <table>
   <tr><th>항목</th><th>설명</th><th>기본값</th></tr>
@@ -190,6 +199,7 @@ ttest client -c 192.168.1.10 -R -t 30 -P 4 --report report.html --csv result.csv
 # UDP 1 Gbps 수신
 ttest client -c 192.168.1.10 -R -u -b 1G</pre>
 <p><code>-R</code>을 빼면 반대로 Client가 보내고 Server가 받습니다. 전체 옵션은 <code>ttest client -h</code>로 볼 수 있습니다.</p>
+<p>PC 한 대로 ping 측정: <code>ttest ping 192.168.1.1 -t 60 -i 10 -l 1472</code> (<code>-P</code> 동시 ping 수, <code>-i</code> 간격 ms, <code>-l</code> 패킷 크기, <code>--report</code>, <code>--csv</code> 사용 가능)</p>
 </div>
 </body>
 </html>

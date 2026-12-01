@@ -176,6 +176,7 @@ tr.sum td { font-weight: 650; }
 .big-seg button small { display: block; font-weight: 400; font-size: calc(14px * var(--fs)); opacity: .85; margin-top: 2px; }
 .pane-help { font-size: calc(15.5px * var(--fs)); color: var(--muted); margin: 0 0 12px; line-height: 1.55; }
 .pane-help b { color: var(--text); }
+.pane-note { font-size: calc(14px * var(--fs)); color: var(--muted); margin: 0 0 12px; line-height: 1.5; }
 .ipbox { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .ipbox-title { font-size: calc(15px * var(--fs)); color: var(--muted); margin-bottom: 4px; }
 .ip-list div { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }

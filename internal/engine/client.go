@@ -17,6 +17,9 @@ func RunClient(ctx context.Context, host string, port int, p TestParams, onInter
 	if port == 0 {
 		port = DefaultPort
 	}
+	if p.Protocol == "icmp" {
+		return RunPing(ctx, host, p, onInterval)
+	}
 	if err := p.Normalize(); err != nil {
 		return nil, err
 	}

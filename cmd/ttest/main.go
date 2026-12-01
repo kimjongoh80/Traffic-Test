@@ -22,7 +22,7 @@ import (
 )
 
 // version is overridden at build time with -ldflags "-X main.version=..."
-var version = "0.7.0"
+var version = "0.8.0"
 
 func usage() {
 	fmt.Fprintf(os.Stderr, `TrafficAnalysis %s - network traffic stress test
@@ -32,8 +32,9 @@ Usage:
   ttest gui [options]           app window (Server/Client mode)
   ttest server [options]        run on the PC at one end of the device under test
   ttest client -c HOST [opts]   run on the PC at the other end
+  ttest ping HOST [opts]        this PC only: ping any host (RTT, jitter, loss)
 
-Run "ttest gui -h", "ttest server -h" or "ttest client -h" for options.
+Run "ttest gui -h", "ttest server -h", "ttest client -h" or "ttest ping -h" for options.
 `, version)
 }
 
@@ -53,6 +54,8 @@ func main() {
 			args = append([]string{"-c"}, args...)
 		}
 		runClient(args)
+	case "ping":
+		runPing(os.Args[2:])
 	case "version", "-v", "--version":
 		fmt.Println("ttest", version)
 	default:
@@ -188,6 +191,82 @@ func runClient(args []string) {
 			os.Exit(1)
 		}
 		fmt.Println("CSV written to", *csvOut)
+	}
+}
+
+func runPing(args []string) {
+	fs := flag.NewFlagSet("ping", flag.ExitOnError)
+	dur := fs.Float64("t", 10, "test duration in seconds")
+	streams := fs.Int("P", 1, "parallel pingers (max 64)")
+	every := fs.Int("i", 100, "interval between pings of one pinger in ms")
+	size := fs.Int("l", 56, "ICMP payload bytes (16-65500)")
+	jsonOut := fs.String("json", "", "write full results as JSON to this file")
+	reportOut := fs.String("report", "", "write an HTML report to this file")
+	csvOut := fs.String("csv", "", "write per-interval results as CSV to this file")
+	// Allow "ttest ping HOST -t 10" as well as "ttest ping -t 10 HOST".
+	var host string
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		host, args = args[0], args[1:]
+	}
+	_ = fs.Parse(args)
+	if host == "" && fs.NArg() > 0 {
+		host = fs.Arg(0)
+	}
+	if host == "" {
+		fmt.Fprintln(os.Stderr, "usage: ttest ping HOST [-t 10] [-P 1] [-i 100] [-l 56]")
+		fs.PrintDefaults()
+		os.Exit(2)
+	}
+	p := engine.TestParams{Protocol: "icmp", DurationSec: *dur, Streams: *streams, Length: *size, IntervalSec: 1, LatencyMs: *every}
+	if err := p.Normalize(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(2)
+	}
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer cancel()
+	fmt.Printf("Pinging %s  %d pinger(s), every %d ms, %d bytes, %gs\n", host, p.Streams, p.LatencyMs, p.Length, p.DurationSec)
+	fmt.Printf("%-13s %8s %8s %9s %10s %10s %10s\n", "Interval", "Sent", "Recv", "Loss", "RTT avg", "RTT max", "Jitter")
+	res, err := engine.RunPing(ctx, host, p, func(iv engine.Interval) {
+		l := iv.Latency
+		avg, max := "-", "-"
+		if l.Received > 0 {
+			avg, max = fmt.Sprintf("%.2f ms", l.AvgMs), fmt.Sprintf("%.2f ms", l.MaxMs)
+		}
+		fmt.Printf("%5.2f-%5.2fs %8d %8d %8.2f%% %10s %10s %7.3f ms\n", iv.Start, iv.End, l.Sent, l.Received, l.LossPct, avg, max, l.JitterMs)
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+	s := res.Summary
+	fmt.Println(strings.Repeat("-", 80))
+	fmt.Printf("Summary  (PING %s, duration %.2fs)\n", res.Server, s.DurationSec)
+	fmt.Printf("  Packets : sent %d  received %d  lost %d (%.3f%%)\n", s.PacketsSent, s.PacketsReceived, s.Lost, s.LossPct)
+	if l := s.Latency; l != nil && l.Received > 0 {
+		fmt.Printf("  RTT     : min %.2f  avg %.2f  p95 %.2f  max %.2f ms  jitter %.3f ms\n", l.MinMs, l.AvgMs, l.P95Ms, l.MaxMs, l.JitterMs)
+	}
+	fmt.Printf("  Echoed  : %s (%s)\n", engine.FormatBytes(s.Bytes), engine.FormatBits(s.BitsPerSec))
+	if *jsonOut != "" {
+		b, _ := json.MarshalIndent(res, "", "  ")
+		if err := os.WriteFile(*jsonOut, b, 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, "error writing json:", err)
+			os.Exit(1)
+		}
+	}
+	if *reportOut != "" {
+		if err := writeFile(*reportOut, func(f *os.File) error {
+			return report.HTML(f, report.Input{ID: res.StartedAt.Format("20060102-150405"), Target: host,
+				Result: res, Version: version, Verdict: engine.Evaluate(res, engine.Criteria{})})
+		}); err != nil {
+			fmt.Fprintln(os.Stderr, "error writing report:", err)
+			os.Exit(1)
+		}
+	}
+	if *csvOut != "" {
+		if err := writeFile(*csvOut, func(f *os.File) error { return report.CSV(f, res) }); err != nil {
+			fmt.Fprintln(os.Stderr, "error writing csv:", err)
+			os.Exit(1)
+		}
 	}
 }
 

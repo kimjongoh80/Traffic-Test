@@ -16,6 +16,7 @@ jperf/iperf를 참고했고, TCP·UDP 대역폭, 지연시간(RTT), 지터, 패�
 - **server**: 한쪽 PC에서 대기합니다.
 - **client**: 반대쪽 PC에서 테스트를 시작하고 결과를 출력합니다.
 - 기본은 client → server 방향 전송, `-R` 옵션으로 server → client(역방향) 전송.
+- **Ping 모드**: PC 한 대로 ping에 응답하는 장비를 대상으로 RTT·지터·손실을 측정합니다(대역폭은 측정 불가, 응답 데이터량만 참고 표시). Windows는 IcmpSendEcho를 써서 관리자 권한이 필요 없습니다.
 
 ## 내려받기 / 설치
 
@@ -82,6 +83,9 @@ GUI 옵션: `ttest gui -p 5210 -listen -results <폴더> -browser -no-browser`
 ## 명령줄 사용법
 
 ```sh
+# PC 한 대로: ping에 응답하는 장비의 RTT·지터·손실 (상대편 프로그램 불필요)
+ttest ping 192.168.1.1 -t 60 -i 10 -l 1472
+
 # PC A
 ttest server
 

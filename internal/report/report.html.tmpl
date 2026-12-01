@@ -67,7 +67,8 @@
     <div>
       <h1>{{.Title}}</h1>
       <div class="meta">시험 일시 {{.Started}} · 보고서 번호 {{.In.ID}}</div>
-      <div class="meta">{{.Sender}} → {{.Receiver}} · {{upper .R.Params.Protocol}} · 스트림 {{.R.Params.Streams}}</div>
+      {{if .Ping}}<div class="meta">{{.Sender}} → {{.Receiver}} · Ping · 동시 {{.R.Params.Streams}} · 간격 {{.R.Params.LatencyMs}} ms</div>
+      {{else}}<div class="meta">{{.Sender}} → {{.Receiver}} · {{upper .R.Params.Protocol}} · 스트림 {{.R.Params.Streams}}</div>{{end}}
     </div>
     {{if not .In.Verdict.Evaluated}}<div class="verdict none">판정 기준 없음</div>
     {{else if .In.Verdict.Pass}}<div class="verdict pass">PASS</div>
@@ -85,7 +86,8 @@
   <div class="grid">
     {{range .Summary}}<div><span>{{.K}}</span><b>{{.V}}</b></div>{{end}}
   </div>
-  {{if not .UDP}}<p class="note">TCP는 재전송으로 손실을 보정하므로 패킷 손실 대신 RTT 프로브 손실률을 표시합니다. RTT는 트래픽이 흐르는 동안(부하 상태) 측정한 값입니다.</p>{{end}}
+  {{if .Ping}}<p class="note">Ping 모드는 이 PC 한 대에서 대상 장비로 ICMP echo를 보내 측정합니다. 대역폭은 상대편 프로그램이 있어야 측정할 수 있어 응답 데이터량만 참고로 표시합니다. 장비가 ping 응답 속도를 제한하면 손실로 나타날 수 있습니다.</p>
+  {{else if not .UDP}}<p class="note">TCP는 재전송으로 손실을 보정하므로 패킷 손실 대신 RTT 프로브 손실률을 표시합니다. RTT는 트래픽이 흐르는 동안(부하 상태) 측정한 값입니다.</p>{{end}}
 
   {{if .In.Verdict.Evaluated}}
   <h2>판정 결과</h2>
@@ -100,9 +102,12 @@
     {{range .Charts}}{{.}}{{end}}
   </div>
 
-  <h2>스트림별 결과</h2>
+  <h2>{{if .Ping}}ping별 결과{{else}}스트림별 결과{{end}}</h2>
   <div class="scroll"><table>
-    {{if .UDP}}
+    {{if .Ping}}
+    <tr><th>ping</th><th>보냄</th><th>응답</th><th>손실</th><th>손실률</th><th>지터</th><th>응답 데이터</th></tr>
+    {{range .Streams}}<tr{{if .Sum}} class="sum"{{end}}><td>{{.Name}}</td><td>{{sent . | int}}</td><td>{{int .Packets}}</td><td>{{int .Lost}}</td><td>{{pct .LossPct}}</td><td>{{if .Sum}}{{else}}{{ms3 .Jitter}}{{end}}</td><td>{{bytes .Bytes}}</td></tr>{{end}}
+    {{else if .UDP}}
     <tr><th>스트림</th><th>수신량</th><th>평균 대역폭</th><th>수신 패킷</th><th>손실</th><th>손실률</th><th>지터</th><th>순서 뒤바뀜</th></tr>
     {{range .Streams}}<tr{{if .Sum}} class="sum"{{end}}><td>{{.Name}}</td><td>{{bytes .Bytes}}</td><td>{{bits .Bps}}</td><td>{{int .Packets}}</td><td>{{int .Lost}}</td><td>{{pct .LossPct}}</td><td>{{ms3 .Jitter}}</td><td>{{int .OOO}}</td></tr>{{end}}
     {{else}}
@@ -113,7 +118,10 @@
 
   <h2>구간별 결과</h2>
   <div class="scroll"><table class="small-table">
-    {{if .UDP}}
+    {{if .Ping}}
+    <tr><th>구간</th><th>보냄</th><th>응답</th><th>손실률</th><th>RTT 평균</th><th>RTT 최소</th><th>RTT 최대</th><th>지터</th></tr>
+    {{range .Intervals}}<tr><td>{{f1 .Start}}–{{f1 .End}}s</td><td>{{if .Latency}}{{n .Latency.Sent}}{{end}}</td><td>{{if .Latency}}{{n .Latency.Received}}{{end}}</td><td>{{pct .Sum.LossPct}}</td><td>{{if and .Latency (gt .Latency.Received 0)}}{{ms .Latency.AvgMs}}{{else}}-{{end}}</td><td>{{if and .Latency (gt .Latency.Received 0)}}{{ms .Latency.MinMs}}{{else}}-{{end}}</td><td>{{if and .Latency (gt .Latency.Received 0)}}{{ms .Latency.MaxMs}}{{else}}-{{end}}</td><td>{{if and .Latency (gt .Latency.Received 1)}}{{ms3 .Latency.JitterMs}}{{else}}-{{end}}</td></tr>{{end}}
+    {{else if .UDP}}
     <tr><th>구간</th><th>전송량</th><th>대역폭</th><th>지터</th><th>손실/전체</th><th>손실률</th><th>RTT 평균</th><th>RTT 최대</th></tr>
     {{range .Intervals}}<tr><td>{{f1 .Start}}–{{f1 .End}}s</td><td>{{bytes .Sum.Bytes}}</td><td>{{bits .Sum.BitsPerSec}}</td><td>{{ms3 .Sum.JitterMs}}</td><td>{{int .Sum.Lost}}/{{lost .Sum | int}}</td><td>{{pct .Sum.LossPct}}</td><td>{{if and .Latency (gt .Latency.Received 0)}}{{ms .Latency.AvgMs}}{{else}}-{{end}}</td><td>{{if and .Latency (gt .Latency.Received 0)}}{{ms .Latency.MaxMs}}{{else}}-{{end}}</td></tr>{{end}}
     {{else}}
