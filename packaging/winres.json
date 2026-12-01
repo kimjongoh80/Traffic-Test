@@ -5,8 +5,8 @@
   "RT_MANIFEST": {
     "#1": {
       "0409": {
-        "identity": { "name": "TrafficTest", "version": "0.0.0.0" },
-        "description": "Traffic-Test network stress test",
+        "identity": { "name": "TrafficAnalysis", "version": "0.0.0.0" },
+        "description": "TrafficAnalysis network stress test",
         "minimum-os": "win7",
         "execution-level": "as invoker",
         "dpi-awareness": "system",
@@ -21,11 +21,11 @@
         "info": {
           "0409": {
             "CompanyName": "",
-            "FileDescription": "Traffic-Test network traffic stress test",
+            "FileDescription": "TrafficAnalysis network traffic stress test",
             "FileVersion": "0.0.0",
-            "InternalName": "TrafficTest",
-            "OriginalFilename": "TrafficTest.exe",
-            "ProductName": "Traffic-Test",
+            "InternalName": "TrafficAnalysis",
+            "OriginalFilename": "TrafficAnalysis.exe",
+            "ProductName": "TrafficAnalysis",
             "ProductVersion": "0.0.0"
           }
         }

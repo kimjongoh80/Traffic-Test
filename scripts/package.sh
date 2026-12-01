@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Builds release packages into dist/.
 #   ./scripts/package.sh [windows|macos|all] [version]
-# windows (any OS, pure Go): TrafficTest-<ver>-windows-x64.zip, -windows-arm64.zip
+# windows (any OS, pure Go): TrafficAnalysis-<ver>-windows-x64.zip, -windows-arm64.zip
 # macos   (run on a Mac, needs Xcode command line tools for the app window):
-#         TrafficTest-<ver>-macos-apple-silicon.zip, -macos-intel.zip
+#         TrafficAnalysis-<ver>-macos-apple-silicon.zip, -macos-intel.zip
 # Requires Go, zip and, for Windows, go-winres (go install github.com/tc-hib/go-winres@latest).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,14 +26,14 @@ NUMVER="$(echo "$VER" | sed 's/[^0-9.].*//').0"
 
 for arch in amd64 arm64; do
   name=x64; [ "$arch" = arm64 ] && name=arm64
-  d="$WORK/win-$arch/TrafficTest"
+  d="$WORK/win-$arch/TrafficAnalysis"
   mkdir -p "$d"
   # App (no console window) and a console copy for command-line use.
-  CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath -ldflags "$LDFLAGS -H windowsgui" -o "$d/TrafficTest.exe" ./cmd/ttest
+  CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath -ldflags "$LDFLAGS -H windowsgui" -o "$d/TrafficAnalysis.exe" ./cmd/ttest
   CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath -ldflags "$LDFLAGS" -o "$d/ttest.exe" ./cmd/ttest
   cp packaging/Allow-Firewall.bat packaging/Remove-Firewall.bat packaging/UserGuide.html "$d/"
-  rm -f "$OUT/TrafficTest-$VER-windows-$name.zip"
-  (cd "$WORK/win-$arch" && zip -qr "$OLDPWD/$OUT/TrafficTest-$VER-windows-$name.zip" TrafficTest)
+  rm -f "$OUT/TrafficAnalysis-$VER-windows-$name.zip"
+  (cd "$WORK/win-$arch" && zip -qr "$OLDPWD/$OUT/TrafficAnalysis-$VER-windows-$name.zip" TrafficAnalysis)
 done
 rm -f cmd/ttest/rsrc_windows_*.syso
 }
@@ -47,21 +47,21 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 
 for arch in arm64 amd64; do
   name=apple-silicon; [ "$arch" = amd64 ] && name=intel
-  root="$WORK/mac-$arch/TrafficTest"
-  app="$root/TrafficTest.app/Contents"
+  root="$WORK/mac-$arch/TrafficAnalysis"
+  app="$root/TrafficAnalysis.app/Contents"
   mkdir -p "$app/MacOS" "$app/Resources"
   carch=arm64; [ "$arch" = amd64 ] && carch=x86_64
   CGO_ENABLED=1 CC="clang -arch $carch" GOOS=darwin GOARCH=$arch \
-    go build -trimpath -ldflags "$LDFLAGS" -o "$app/MacOS/TrafficTest" ./cmd/ttest
+    go build -trimpath -ldflags "$LDFLAGS" -o "$app/MacOS/TrafficAnalysis" ./cmd/ttest
   sed "s/__VERSION__/$VER/g" packaging/Info.plist > "$app/Info.plist"
-  cp packaging/TrafficTest.icns "$app/Resources/"
+  cp packaging/TrafficAnalysis.icns "$app/Resources/"
   printf 'APPL????' > "$app/PkgInfo"
-  cp "$app/MacOS/TrafficTest" "$root/ttest"   # command-line copy
+  cp "$app/MacOS/TrafficAnalysis" "$root/ttest"   # command-line copy
   cp packaging/UserGuide.html "$root/"
-  chmod +x "$app/MacOS/TrafficTest" "$root/ttest"
-  codesign --force --deep -s - "$root/TrafficTest.app"   # ad-hoc signature
-  rm -f "$OUT/TrafficTest-$VER-macos-$name.zip"
-  (cd "$WORK/mac-$arch" && zip -qry "$OLDPWD/$OUT/TrafficTest-$VER-macos-$name.zip" TrafficTest)
+  chmod +x "$app/MacOS/TrafficAnalysis" "$root/ttest"
+  codesign --force --deep -s - "$root/TrafficAnalysis.app"   # ad-hoc signature
+  rm -f "$OUT/TrafficAnalysis-$VER-macos-$name.zip"
+  (cd "$WORK/mac-$arch" && zip -qry "$OLDPWD/$OUT/TrafficAnalysis-$VER-macos-$name.zip" TrafficAnalysis)
 done
 }
 

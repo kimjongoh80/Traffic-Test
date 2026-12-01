@@ -27,7 +27,7 @@ jobs:
         run: ./scripts/package.sh windows ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
       - uses: actions/upload-artifact@v4
         with:
-          name: TrafficTest-windows
+          name: TrafficAnalysis-windows
           path: dist/*.zip
 
   macos:
@@ -47,14 +47,14 @@ jobs:
           set -e
           rm -rf /tmp/tt && mkdir /tmp/tt
           unzip -q dist/*apple-silicon.zip -d /tmp/tt
-          /tmp/tt/TrafficTest/ttest version
-          /tmp/tt/TrafficTest/ttest server -p 5310 & SRV=$!
+          /tmp/tt/TrafficAnalysis/ttest version
+          /tmp/tt/TrafficAnalysis/ttest server -p 5310 & SRV=$!
           sleep 1
-          /tmp/tt/TrafficTest/ttest client -c 127.0.0.1 -p 5310 -t 2 -R
+          /tmp/tt/TrafficAnalysis/ttest client -c 127.0.0.1 -p 5310 -t 2 -R
           kill $SRV
       - uses: actions/upload-artifact@v4
         with:
-          name: TrafficTest-macos
+          name: TrafficAnalysis-macos
           path: dist/*.zip
 
   release:

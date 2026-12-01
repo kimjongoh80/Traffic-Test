@@ -42,6 +42,8 @@
 
   // ---------- presets ----------
   const PRESETS = [
+    { name: '100M TCP 최대', p: { proto: 'tcp', streams: 2, bw: '', duration: 30, length: '' }, c: { bw: 90 } },
+    { name: '100M UDP 손실', p: { proto: 'udp', streams: 1, bw: 95, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 0.01, jit: 1 } },
     { name: '1G TCP 최대', p: { proto: 'tcp', streams: 4, bw: '', duration: 30, length: '' }, c: { bw: 900 } },
     { name: '1G UDP 손실', p: { proto: 'udp', streams: 1, bw: 950, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 0.01, jit: 1 } },
     { name: '10G TCP', p: { proto: 'tcp', streams: 8, bw: '', duration: 30, length: '' }, c: { bw: 9000 } },

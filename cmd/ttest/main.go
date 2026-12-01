@@ -22,10 +22,10 @@ import (
 )
 
 // version is overridden at build time with -ldflags "-X main.version=..."
-var version = "0.6.3"
+var version = "0.7.0"
 
 func usage() {
-	fmt.Fprintf(os.Stderr, `Traffic-Test %s - network traffic stress test
+	fmt.Fprintf(os.Stderr, `TrafficAnalysis %s - network traffic stress test
 
 Usage:
   ttest                         start the web GUI (same as "ttest gui")

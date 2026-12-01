@@ -1,4 +1,4 @@
-// Package gui serves the Traffic-Test web interface: a local HTTP server that
+// Package gui serves the TrafficAnalysis web interface: a local HTTP server that
 // drives the measurement engine and streams live results to the browser.
 package gui
 
@@ -75,9 +75,9 @@ func Run(opt Options) error {
 	if opt.WebAddr == "" {
 		opt.WebAddr = "127.0.0.1:8080"
 	}
-	// If Traffic-Test is already running, just bring its page up again.
+	// If TrafficAnalysis is already running, just bring its page up again.
 	if url, ok := runningInstance(opt.WebAddr); ok {
-		fmt.Println("Traffic-Test is already running:", url)
+		fmt.Println("TrafficAnalysis is already running:", url)
 		if opt.OpenBrowser {
 			openBrowser(url)
 			time.Sleep(time.Second)
@@ -108,7 +108,7 @@ func Run(opt Options) error {
 	if strings.HasPrefix(ln.Addr().String(), "0.0.0.0:") || strings.HasPrefix(ln.Addr().String(), "[::]:") {
 		url = "http://localhost:" + portOf(ln.Addr())
 	}
-	fmt.Printf("Traffic-Test GUI: %s\n", url)
+	fmt.Printf("TrafficAnalysis GUI: %s\n", url)
 	fmt.Printf("Results folder : %s\n", st.dir)
 
 	if opt.StartServer {
@@ -555,7 +555,7 @@ func (a *App) handleQuit(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		time.Sleep(300 * time.Millisecond)
 		a.shutdown()
-		fmt.Println("Traffic-Test stopped from the web page.")
+		fmt.Println("TrafficAnalysis stopped from the web page.")
 		os.Exit(0)
 	}()
 }

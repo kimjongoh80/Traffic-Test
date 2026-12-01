@@ -1,4 +1,4 @@
-# Traffic-Test
+# TrafficAnalysis
 
 네트워크 장비 양 끝단에 PC 두 대를 연결해 트래픽 스트레스 테스트를 하는 도구입니다.
 jperf/iperf를 참고했고, TCP·UDP 대역폭, 지연시간(RTT), 지터, 패킷 손실을 한 번에 측정합니다.
@@ -21,13 +21,13 @@ jperf/iperf를 참고했고, TCP·UDP 대역폭, 지연시간(RTT), 지터, 패�
 
 | 파일 | 대상 |
 |---|---|
-| `TrafficTest-<버전>-windows-x64.zip` | 일반 Windows 10/11 PC |
-| `TrafficTest-<버전>-windows-arm64.zip` | ARM Windows 노트북 |
-| `TrafficTest-<버전>-macos-apple-silicon.zip` | M1 이상 Mac |
-| `TrafficTest-<버전>-macos-intel.zip` | Intel Mac |
+| `TrafficAnalysis-<버전>-windows-x64.zip` | 일반 Windows 10/11 PC |
+| `TrafficAnalysis-<버전>-windows-arm64.zip` | ARM Windows 노트북 |
+| `TrafficAnalysis-<버전>-macos-apple-silicon.zip` | M1 이상 Mac |
+| `TrafficAnalysis-<버전>-macos-intel.zip` | Intel Mac |
 
-- **Windows**: 압축을 풀고 `TrafficTest.exe` 실행(앱 창). 명령줄은 `ttest.exe`. `Allow-Firewall.bat`을 한 번 실행해 방화벽을 엽니다.
-- **macOS**: 압축을 풀고 `TrafficTest.app`을 **Control+클릭 → 열기**로 처음 실행합니다(서명되지 않은 앱). 명령줄용 `ttest`도 함께 들어 있습니다.
+- **Windows**: 압축을 풀고 `TrafficAnalysis.exe` 실행(앱 창). 명령줄은 `ttest.exe`. `Allow-Firewall.bat`을 한 번 실행해 방화벽을 엽니다.
+- **macOS**: 압축을 풀고 `TrafficAnalysis.app`을 **Control+클릭 → 열기**로 처음 실행합니다(서명되지 않은 앱). 명령줄용 `ttest`도 함께 들어 있습니다.
 - 끝낼 때는 화면 오른쪽 위 **종료** 버튼. 이미 실행 중일 때 다시 실행하면 기존 화면을 다시 엽니다.
 
 GitHub Actions가 push마다 테스트와 패키지 빌드를 하고, `v0.4.0`처럼 태그를 push하면 GitHub Release에 zip을 올립니다.

@@ -1,4 +1,4 @@
-// Package engine implements the Traffic-Test measurement engine: a control
+// Package engine implements the TrafficAnalysis measurement engine: a control
 // protocol between a client and a server, TCP/UDP traffic generators and
 // receivers, and latency probing. It is shared by the CLI and the web GUI.
 package engine
