@@ -22,7 +22,7 @@ import (
 )
 
 // version is overridden at build time with -ldflags "-X main.version=..."
-var version = "0.8.0"
+var version = "0.8.1"
 
 func usage() {
 	fmt.Fprintf(os.Stderr, `TrafficAnalysis %s - network traffic stress test

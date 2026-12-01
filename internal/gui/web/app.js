@@ -67,8 +67,11 @@
     if (v !== undefined) el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     return el.querySelector('button.on').dataset.v;
   };
-  document.querySelectorAll('.seg').forEach(el => el.addEventListener('click', e => {
-    if (e.target.tagName !== 'BUTTON') return;
+  document.querySelectorAll('.seg').forEach(el => el.addEventListener('click', ev => {
+    // The click can land on the <small> caption inside a button.
+    const btn = ev.target.closest('button');
+    if (!btn || !el.contains(btn)) return;
+    const e = { target: btn };
     if (el.id === 'mode' && view && view.live) { toast('테스트가 끝난 뒤 Mode를 바꿀 수 있습니다.'); return; }
     seg(el.id, e.target.dataset.v);
     if (el.id === 'mode') {
