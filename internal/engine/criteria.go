@@ -43,7 +43,7 @@ func Evaluate(r *Result, c Criteria) Verdict {
 		add(Check{Name: "bandwidth", Limit: ">= " + FormatBits(c.MinBitsPerSec),
 			Measured: FormatBits(s.BitsPerSec), Value: s.BitsPerSec, Pass: s.BitsPerSec >= c.MinBitsPerSec})
 	}
-	if r.Params.Protocol == "udp" && (c.MaxLossPct > 0 || c.CheckLoss) {
+	if (r.Params.Protocol == "udp" || r.Params.Protocol == "icmp") && (c.MaxLossPct > 0 || c.CheckLoss) {
 		add(Check{Name: "loss", Limit: fmt.Sprintf("<= %.3f%%", c.MaxLossPct),
 			Measured: fmt.Sprintf("%.3f%%", s.LossPct), Value: s.LossPct, Pass: s.LossPct <= c.MaxLossPct})
 	}
@@ -57,7 +57,7 @@ func Evaluate(r *Result, c Criteria) Verdict {
 		add(ch)
 	}
 	if c.MaxJitterMs > 0 {
-		j, ok := s.JitterMs, r.Params.Protocol == "udp"
+		j, ok := s.JitterMs, r.Params.Protocol == "udp" || (r.Params.Protocol == "icmp" && s.Latency != nil && s.Latency.Received > 1)
 		if !ok && s.Latency != nil && s.Latency.Received > 1 {
 			j, ok = s.Latency.JitterMs, true
 		}

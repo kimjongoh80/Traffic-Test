@@ -171,6 +171,11 @@ func (s *Server) handleControl(raw net.Conn) error {
 
 	p := *m.Params
 	clientHost := m.Hostname
+	if p.Protocol == "icmp" {
+		err := fmt.Errorf("ping tests do not use a server")
+		_ = cc.send(ctrlMsg{Type: "error", Error: err.Error()})
+		return err
+	}
 	if err := p.Normalize(); err != nil {
 		_ = cc.send(ctrlMsg{Type: "error", Error: err.Error()})
 		return err

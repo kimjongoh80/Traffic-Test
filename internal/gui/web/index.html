@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Traffic-Test</title>
+<title>TrafficAnalysis</title>
 <link rel="stylesheet" href="app.css">
 <script>
   // Apply the saved theme and size before the first paint to avoid a flash.
@@ -19,7 +19,7 @@
 <header class="topbar">
   <div class="brand">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M2 17h4l3-10 4 14 3-9 2 5h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span>Traffic-Test</span><small id="version"></small>
+    <span>TrafficAnalysis</span><small id="version"></small>
   </div>
   <div class="hostinfo">
     <span class="muted">이 PC</span> <b id="hostname">-</b>
@@ -49,7 +49,7 @@
   <div class="server-ctl">
     <span class="dot" id="srvDot"></span>
     <span id="srvText">서버 상태 확인 중</span>
-    <button class="btn small" id="quitBtn" title="Traffic-Test 프로그램을 종료합니다">종료</button>
+    <button class="btn small" id="quitBtn" title="TrafficAnalysis 프로그램을 종료합니다">종료</button>
   </div>
 </header>
 
@@ -62,6 +62,7 @@
       <div class="seg big-seg" id="mode">
         <button data-v="server" class="on">Server<small>트래픽 송신</small></button>
         <button data-v="client">Client<small>트래픽 수신</small></button>
+        <button data-v="ping">Ping<small>한 대로 측정</small></button>
       </div>
     </div>
 
@@ -134,6 +135,38 @@
 
       <button class="btn primary big" id="startBtn">테스트 시작</button>
     </div>
+    <!-- Ping: this PC only, pings any host that answers ICMP echo -->
+    <div id="pingPane" hidden>
+      <p class="pane-help">Ping은 <b>이 PC 한 대만</b> 사용합니다. ping에 응답하는 장비(스위치, 라우터, 서버, PC)의 주소를 입력하면 지연시간, 지터, 손실을 측정합니다. 상대편에 프로그램을 실행할 필요가 없습니다.</p>
+      <label class="field">
+        <span>대상 주소</span>
+        <input id="pHost" placeholder="예: 192.168.1.1" autocomplete="off">
+      </label>
+
+      <div class="field">
+        <span>프리셋</span>
+        <div class="chips" id="pingPresets"></div>
+      </div>
+
+      <div class="grid2">
+        <label class="field"><span>시간 (초)</span><input id="pDuration" type="number" min="1" value="60"></label>
+        <label class="field"><span>동시 ping 수</span><input id="pStreams" type="number" min="1" max="64" value="1"></label>
+        <label class="field"><span>ping 간격 (ms)</span><input id="pEvery" type="number" min="1" max="60000" value="100"></label>
+        <label class="field"><span>패킷 크기 (바이트)</span><input id="pSize" type="number" min="16" max="65500" value="56"></label>
+      </div>
+
+      <details class="criteria" id="pCriteriaBox">
+        <summary>합격 기준 <em class="hint">비우면 판정 안 함</em></summary>
+        <div class="grid2">
+          <label class="field"><span>최대 손실 (%)</span><input id="pcLoss" type="number" min="0" step="any"></label>
+          <label class="field"><span>최대 RTT (ms)</span><input id="pcRtt" type="number" min="0" step="any"></label>
+          <label class="field"><span>최대 지터 (ms)</span><input id="pcJit" type="number" min="0" step="any"></label>
+        </div>
+      </details>
+
+      <p class="pane-note">1초 안에 응답이 없으면 손실로 셉니다. 한 대로는 대역폭을 측정할 수 없어 응답 데이터량만 참고로 표시합니다. 장비에 따라 ping 응답 속도를 제한하므로, 간격을 아주 짧게 하면 장비 정책 때문에 손실이 생길 수 있습니다.</p>
+      <button class="btn primary big" id="pingBtn">Ping 시작</button>
+    </div>
     <p class="err" id="formErr"></p>
   </aside>
 
@@ -157,8 +190,8 @@
     </section>
 
     <section class="charts">
-      <div class="panel chart-box"><h3>대역폭</h3><canvas id="chBw"></canvas></div>
-      <div class="panel chart-box"><h3>지연시간 (RTT)</h3><canvas id="chRtt"></canvas></div>
+      <div class="panel chart-box"><h3 id="chBwTitle">대역폭</h3><canvas id="chBw"></canvas></div>
+      <div class="panel chart-box"><h3 id="chRttTitle">지연시간 (RTT)</h3><canvas id="chRtt"></canvas></div>
       <div class="panel chart-box"><h3 id="chJitTitle">지터</h3><canvas id="chJit"></canvas></div>
       <div class="panel chart-box"><h3 id="chLossTitle">패킷 손실</h3><canvas id="chLoss"></canvas></div>
     </section>
@@ -210,7 +243,7 @@
   </main>
 </div>
 <div class="toast" id="toast" hidden></div>
-<div class="overlay" id="quitOverlay" hidden><div class="panel"><h2>Traffic-Test를 종료했습니다</h2><p class="muted">이 탭을 닫아도 됩니다. 다시 쓰려면 프로그램을 다시 실행하세요.</p></div></div>
+<div class="overlay" id="quitOverlay" hidden><div class="panel"><h2>TrafficAnalysis를 종료했습니다</h2><p class="muted">이 탭을 닫아도 됩니다. 다시 쓰려면 프로그램을 다시 실행하세요.</p></div></div>
 <script src="chart.js"></script>
 <script src="app.js"></script>
 </body>

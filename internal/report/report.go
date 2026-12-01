@@ -41,6 +41,8 @@ var tmpl = template.Must(template.New("report").Funcs(template.FuncMap{
 	"add":   func(a, b int) int { return a + b },
 	"sub":   func(a, b int) int { return a - b },
 	"lost":  func(s engine.StreamInterval) uint64 { return s.Packets + s.Lost },
+	"sent":  func(r streamRow) uint64 { return r.Packets + r.Lost },
+	"n":     func(v int) string { return groupInt(int64(v)) },
 	"check": func(n string) string { return checkNames[n] },
 	"upper": strings.ToUpper,
 }).Parse(tmplText))
@@ -115,6 +117,7 @@ type view struct {
 	R         *engine.Result
 	S         engine.Summary
 	UDP       bool
+	Ping      bool // icmp: this PC only, pinging a host
 	Title     string
 	Generated string
 	Started   string
@@ -189,9 +192,48 @@ func HTML(w io.Writer, in Input) error {
 			kv{"RTT 지터", fmt.Sprintf("%.2f ms", l.JitterMs)},
 			kv{"RTT 프로브 손실", fmt.Sprintf("%s (%d / %d)", fmtPct(l.LossPct), l.Sent-l.Received, l.Sent)})
 	}
+	if p.Protocol == "icmp" {
+		pingView(&v, in)
+	}
 	v.Charts = buildCharts(r, in.Criteria)
 	v.Streams = buildStreams(r)
 	return tmpl.Execute(w, v)
+}
+
+// pingView replaces the two-PC wording with Ping-mode information.
+func pingView(v *view, in Input) {
+	r, s, p := in.Result, in.Result.Summary, in.Result.Params
+	v.Ping = true
+	v.Title = "Ping 측정 보고서"
+	target := r.Server
+	if r.ServerHost != "" {
+		target = r.ServerHost + " (" + r.Server + ")"
+	}
+	v.Sender, v.Receiver = nz(r.ClientHost, "이 PC"), target
+	v.Mode = "Ping (이 PC 단독 측정)"
+	v.Info = []kv{
+		{"측정 PC → 대상", v.Sender + " → " + v.Receiver},
+		{"Mode", v.Mode},
+		{"동시 ping 수", fmt.Sprint(p.Streams)},
+		{"ping 간격", fmt.Sprintf("%d ms", p.LatencyMs)},
+		{"패킷 크기", groupInt(int64(p.Length)) + " 바이트"},
+		{"응답 대기", fmt.Sprintf("%d ms (넘으면 손실)", engine.PingTimeout.Milliseconds())},
+		{"설정 시간", fmt.Sprintf("%g 초", p.DurationSec)},
+		{"시작 시각", v.Started},
+	}
+	v.Summary = []kv{
+		{"보냄 / 응답", groupInt(int64(s.PacketsSent)) + " / " + groupInt(int64(s.PacketsReceived))},
+		{"손실", fmt.Sprintf("%s (%s / %s)", fmtPct(s.LossPct), groupInt(int64(s.Lost)), groupInt(int64(s.PacketsSent)))},
+	}
+	if l := s.Latency; l != nil && l.Received > 0 {
+		v.Summary = append(v.Summary,
+			kv{"RTT 평균 / p95", fmt.Sprintf("%.2f ms / %.2f ms", l.AvgMs, l.P95Ms)},
+			kv{"RTT 최소 / 최대", fmt.Sprintf("%.2f ms / %.2f ms", l.MinMs, l.MaxMs)},
+			kv{"지터 (RTT 변동)", fmt.Sprintf("%.3f ms", l.JitterMs)})
+	}
+	v.Summary = append(v.Summary,
+		kv{"응답 데이터량 (참고)", engine.FormatBytes(s.Bytes) + " · " + engine.FormatBits(s.BitsPerSec)},
+		kv{"측정 시간", fmt.Sprintf("%.2f 초", s.DurationSec)})
 }
 
 func rttInterval(ms int) string {
@@ -210,6 +252,7 @@ func nz(s, d string) string {
 
 func buildCharts(r *engine.Result, c engine.Criteria) []template.HTML {
 	udp := r.Params.Protocol == "udp"
+	ping := r.Params.Protocol == "icmp"
 	n := len(r.Intervals)
 	xs := make([]float64, n)
 	bw, ravg, rmax, rj, uj, loss := mk(n), mk(n), mk(n), mk(n), mk(n), mk(n)
@@ -231,8 +274,12 @@ func buildCharts(r *engine.Result, c engine.Criteria) []template.HTML {
 	const c1, c2, c3, c4 = "#2563eb", "#db2777", "#059669", "#d97706"
 	msFmt := func(v float64) string { return trim(fmt.Sprintf("%.3f", v)) }
 	out := []template.HTML{}
-	bwSpec := chartSpec{Title: "대역폭", Xs: xs, XMax: r.Params.DurationSec, YFmt: axisBits,
-		Series: []series{{Name: "대역폭 (bps)", Color: c1, Ys: bw}}}
+	bwTitle, bwName := "대역폭", "대역폭 (bps)"
+	if ping {
+		bwTitle, bwName = "응답 데이터량 (참고)", "응답 데이터 (bps)"
+	}
+	bwSpec := chartSpec{Title: bwTitle, Xs: xs, XMax: r.Params.DurationSec, YFmt: axisBits,
+		Series: []series{{Name: bwName, Color: c1, Ys: bw}}}
 	if c.MinBitsPerSec > 0 {
 		bwSpec.Threshold, bwSpec.ThLabel = c.MinBitsPerSec, "최소 "+engine.FormatBits(c.MinBitsPerSec)
 	}
@@ -255,11 +302,13 @@ func buildCharts(r *engine.Result, c engine.Criteria) []template.HTML {
 	lossName := "RTT 프로브 손실률 (%)"
 	if udp {
 		lossName = "패킷 손실률 (%)"
+	} else if ping {
+		lossName = "Ping 손실률 (%)"
 	}
 	lossSpec := chartSpec{Title: "손실", Xs: xs, XMax: r.Params.DurationSec,
 		YFmt:   func(v float64) string { return trim(fmt.Sprintf("%.3f", v)) + "%" },
 		Series: []series{{Name: lossName, Color: c4, Ys: loss}}}
-	if udp && c.CheckLoss && c.MaxLossPct > 0 {
+	if (udp || ping) && c.CheckLoss && c.MaxLossPct > 0 {
 		lossSpec.Threshold, lossSpec.ThLabel = c.MaxLossPct, "최대 "+fmtPct(c.MaxLossPct)
 	}
 	out = append(out, renderChart(lossSpec))

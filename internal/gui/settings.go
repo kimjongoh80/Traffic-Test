@@ -12,8 +12,8 @@ import (
 )
 
 // Settings are user preferences kept between runs, in the user's config
-// folder (%AppData%\TrafficTest on Windows, ~/Library/Application Support/
-// TrafficTest on macOS), so they survive updates of the program itself.
+// folder (%AppData%\TrafficAnalysis on Windows, ~/Library/Application Support/
+// TrafficAnalysis on macOS), so they survive updates of the program itself.
 type Settings struct {
 	Theme      string  `json:"theme"`       // system, light or dark
 	UIScale    float64 `json:"ui_scale"`    // multiplier on top of the automatic size
@@ -28,6 +28,16 @@ func settingsPath() string {
 	if err != nil {
 		return ""
 	}
+	return filepath.Join(d, "TrafficAnalysis", "settings.json")
+}
+
+// legacySettingsPath is where versions before the rename (TrafficTest)
+// kept their settings; it is read once when the new file does not exist yet.
+func legacySettingsPath() string {
+	d, err := os.UserConfigDir()
+	if err != nil {
+		return ""
+	}
 	return filepath.Join(d, "TrafficTest", "settings.json")
 }
 
@@ -36,6 +46,10 @@ func loadSettings() Settings {
 	if p := settingsPath(); p != "" {
 		if b, err := os.ReadFile(p); err == nil {
 			_ = json.Unmarshal(b, &s)
+		} else if lp := legacySettingsPath(); lp != "" {
+			if b, err := os.ReadFile(lp); err == nil {
+				_ = json.Unmarshal(b, &s)
+			}
 		}
 	}
 	return s.clean()
@@ -122,7 +136,7 @@ func (a *App) handleResultsDir(w http.ResponseWriter, r *http.Request) {
 	}
 	dir := strings.TrimSpace(req.Dir)
 	if dir != "" && !filepath.IsAbs(dir) {
-		writeJSON(w, 400, map[string]string{"error": "전체 경로를 입력하세요 (예: D:\\TrafficTest\\results)"})
+		writeJSON(w, 400, map[string]string{"error": "전체 경로를 입력하세요 (예: D:\\TrafficAnalysis\\results)"})
 		return
 	}
 	if err := a.store.reopen(dir); err != nil {
@@ -168,7 +182,7 @@ func pickFolder(start string) (string, error) {
 	case "windows":
 		ps := `Add-Type -AssemblyName System.Windows.Forms
 $f = New-Object System.Windows.Forms.FolderBrowserDialog
-$f.Description = 'Traffic-Test 테스트 이력을 저장할 폴더를 선택하세요'
+$f.Description = 'TrafficAnalysis 테스트 이력을 저장할 폴더를 선택하세요'
 $f.ShowNewFolderButton = $true
 $f.SelectedPath = $env:TT_START
 $o = New-Object System.Windows.Forms.Form -Property @{TopMost = $true; ShowInTaskbar = $false}
@@ -179,7 +193,7 @@ if ($f.ShowDialog($o) -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::U
 		cmd = exec.Command("osascript",
 			"-e", `set p to POSIX file (system attribute "TT_START")`,
 			"-e", `try`,
-			"-e", `POSIX path of (choose folder with prompt "Traffic-Test 테스트 이력을 저장할 폴더를 선택하세요" default location p)`,
+			"-e", `POSIX path of (choose folder with prompt "TrafficAnalysis 테스트 이력을 저장할 폴더를 선택하세요" default location p)`,
 			"-e", `on error number -128`,
 			"-e", `""`,
 			"-e", `end try`)

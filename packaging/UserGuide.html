@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Traffic-Test 사용설명서</title>
+<title>TrafficAnalysis 사용설명서</title>
 <style>
   body { margin: 0; background: #f4f6f9; color: #18202b; font: 15px/1.7 "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
   .doc { max-width: 860px; margin: 24px auto; background: #fff; padding: 40px 48px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
@@ -28,7 +28,7 @@
 </head>
 <body>
 <div class="doc">
-<h1>Traffic-Test 사용설명서</h1>
+<h1>TrafficAnalysis 사용설명서</h1>
 <p class="sub">네트워크 장비 양 끝단에 PC를 연결해 TCP/UDP 대역폭, 지연시간, 지터, 패킷 손실을 측정하는 트래픽 스트레스 테스트 도구</p>
 
 <nav><ol>
@@ -49,7 +49,7 @@
 <ul>
   <li>PC 2대 (Windows 10/11 또는 macOS 11 이상, 섞어서 써도 됩니다)</li>
   <li>시험할 네트워크 장비 (스위치, 라우터, 방화벽, 회선 등)</li>
-  <li>두 PC에 Traffic-Test</li>
+  <li>두 PC에 TrafficAnalysis</li>
 </ul>
 <div class="diagram">[ Server PC : 트래픽 송신 ] ── 시험 대상 장비 ── [ Client PC : 트래픽 수신 ]
         192.168.1.10                                          192.168.1.20</div>
@@ -58,19 +58,19 @@
 <h2 id="install">2. 설치</h2>
 <h3>Windows</h3>
 <ol>
-  <li><code>TrafficTest-버전-windows-x64.zip</code> 압축을 원하는 폴더에 풉니다. (ARM 노트북은 <code>windows-arm64</code>)</li>
-  <li><code>TrafficTest.exe</code>를 더블클릭합니다.</li>
+  <li><code>TrafficAnalysis-버전-windows-x64.zip</code> 압축을 원하는 폴더에 풉니다. (ARM 노트북은 <code>windows-arm64</code>)</li>
+  <li><code>TrafficAnalysis.exe</code>를 더블클릭합니다.</li>
   <li>"Windows의 PC 보호" 창이 나오면 <b>추가 정보 → 실행</b>을 누릅니다.</li>
-  <li>Traffic-Test 앱 창이 열립니다. 창을 닫으면 프로그램이 끝납니다.</li>
+  <li>TrafficAnalysis 앱 창이 열립니다. 창을 닫으면 프로그램이 끝납니다.</li>
 </ol>
 <h3>macOS</h3>
 <ol>
   <li>Apple Silicon(M1 이상) Mac은 <code>macos-apple-silicon.zip</code>, Intel Mac은 <code>macos-intel.zip</code>을 받아 압축을 풉니다.</li>
-  <li><code>TrafficTest.app</code>을 응용 프로그램 폴더로 옮깁니다(선택).</li>
+  <li><code>TrafficAnalysis.app</code>을 응용 프로그램 폴더로 옮깁니다(선택).</li>
   <li>처음 한 번은 앱을 <b>Control 키를 누른 채 클릭 → 열기</b>로 실행합니다. 서명되지 않은 앱이라 그냥 더블클릭하면 막힐 수 있습니다.
     <br>그래도 막히면 <b>시스템 설정 → 개인정보 보호 및 보안</b> 아래쪽의 <b>그래도 열기</b>를 누릅니다.</li>
   <li>"들어오는 네트워크 연결을 허용하겠습니까?"가 나오면 <b>허용</b>을 누릅니다.</li>
-  <li>Traffic-Test 앱 창이 열립니다. 창을 닫거나 <b>⌘Q</b>를 누르면 프로그램이 끝납니다.</li>
+  <li>TrafficAnalysis 앱 창이 열립니다. 창을 닫거나 <b>⌘Q</b>를 누르면 프로그램이 끝납니다.</li>
 </ol>
 <div class="tip">앱 창은 Windows에 기본으로 들어 있는 Microsoft Edge WebView2를 사용합니다. 오래된 Windows에서 WebView2가 없으면 기본 브라우저로 화면이 열립니다. 이때는 화면 오른쪽 위 <b>종료</b> 버튼으로 끝냅니다.</div>
 
@@ -91,7 +91,7 @@
 <h2 id="run">4. 테스트하기</h2>
 <h3>Server PC (트래픽을 보내는 쪽)</h3>
 <ol>
-  <li>Traffic-Test를 실행하고 <b>Mode</b>에서 <b>Server</b>를 고릅니다.</li>
+  <li>TrafficAnalysis를 실행하고 <b>Mode</b>에서 <b>Server</b>를 고릅니다.</li>
   <li>화면에 표시된 <b>Client PC에 입력할 이 PC의 주소</b>를 확인합니다.</li>
   <li><b>서버 시작</b>을 누릅니다. "Client 연결 대기 중"이 표시되고, 이 상태에서는 트래픽을 보내지 않습니다.</li>
   <li>Client PC가 테스트를 시작하면 그때 트래픽을 보내며, Server 화면에서도 그래프와 결과를 실시간으로 볼 수 있습니다. 테스트가 끝나면 다시 대기 상태로 돌아갑니다.</li>
@@ -99,12 +99,21 @@
 <p>Server는 모든 네트워크 주소에서 연결을 받으므로 Client의 IP를 따로 입력할 필요가 없습니다.</p>
 <h3>Client PC (트래픽을 받는 쪽)</h3>
 <ol>
-  <li>Traffic-Test를 실행하고 <b>Mode</b>에서 <b>Client</b>를 고릅니다.</li>
+  <li>TrafficAnalysis를 실행하고 <b>Mode</b>에서 <b>Client</b>를 고릅니다.</li>
   <li><b>Server PC 주소</b>에 Server 화면에 표시된 IP를 입력합니다.</li>
   <li>프리셋을 고르거나 프로토콜, 시간, 스트림, 목표 대역폭, 합격 기준을 설정합니다.</li>
   <li><b>테스트 시작</b>을 누르면 Server가 이 PC로 트래픽을 보냅니다. 중간에 멈추려면 <b>테스트 중지</b>를 누릅니다(그때까지의 결과는 저장됩니다).</li>
 </ol>
 <div class="tip">반대 방향 성능을 보려면 두 PC의 Mode를 서로 바꿔 한 번 더 테스트하세요. 장비가 한쪽 방향에서만 느린 경우를 찾을 수 있습니다.</div>
+
+<h3>Ping 모드 (PC 한 대로 측정)</h3>
+<p>상대편에 프로그램을 실행할 수 없을 때, ping에 응답하는 장비(스위치, 라우터, 서버, PC)를 대상으로 이 PC 한 대만으로 지연시간, 지터, 손실을 측정합니다.</p>
+<ol>
+  <li><b>Mode</b>에서 <b>Ping</b>을 고르고 <b>대상 주소</b>(IPv4 또는 호스트 이름)를 입력합니다.</li>
+  <li>프리셋을 고르거나 시간, 동시 ping 수, ping 간격(ms), 패킷 크기를 설정합니다. 합격 기준(손실, RTT, 지터)도 넣을 수 있습니다.</li>
+  <li><b>Ping 시작</b>을 누릅니다. 결과는 다른 테스트와 같이 이력, 보고서, CSV로 저장됩니다.</li>
+</ol>
+<div class="tip">1초 안에 응답이 없으면 손실로 셉니다. 대역폭은 상대편 프로그램이 있어야 측정할 수 있어 Ping 모드에서는 응답 데이터량만 참고로 표시합니다. 스위치·라우터는 ping 응답 속도를 제한하는 경우가 많아, 간격을 아주 짧게 하면 장비 정책 때문에 손실이 생길 수 있습니다. 방화벽 설정은 필요 없습니다(대상 장비가 ping에 응답해야 합니다).</div>
 
 <h2 id="settings">5. 설정 항목</h2>
 <table>
@@ -120,6 +129,8 @@
 <h2 id="presets">6. 프리셋</h2>
 <table>
   <tr><th>프리셋</th><th>내용</th><th>합격 기준</th></tr>
+  <tr><td>100M TCP 최대</td><td>TCP, 스트림 2, 최대 속도, 30초</td><td>평균 90 Mbps 이상</td></tr>
+  <tr><td>100M UDP 손실</td><td>UDP 95 Mbps, 1460바이트, 30초</td><td>손실 0.01% 이하, 지터 1 ms 이하</td></tr>
   <tr><td>1G TCP 최대</td><td>TCP, 스트림 4, 최대 속도, 30초</td><td>평균 900 Mbps 이상</td></tr>
   <tr><td>1G UDP 손실</td><td>UDP 950 Mbps, 30초</td><td>손실 0.01% 이하, 지터 1 ms 이하</td></tr>
   <tr><td>10G TCP</td><td>TCP, 스트림 8, 최대 속도, 30초</td><td>평균 9 Gbps 이상</td></tr>
@@ -141,8 +152,8 @@
 <p><b>합격 기준</b>을 열고 최소 대역폭, 최대 손실, 최대 RTT, 최대 지터를 입력하면 그래프에 빨간 점선이 그려지고, 테스트가 끝나면 <b>PASS / FAIL</b>과 항목별 결과가 표시됩니다. 비워 둔 항목은 판정하지 않습니다.</p>
 <p>모든 결과는 Server와 Client 양쪽에 자동 저장되고 <b>테스트 이력</b>에서 다시 열 수 있습니다.</p>
 <ul>
-  <li>Windows: 프로그램 폴더 안 <code>results</code> 폴더 (쓰기 권한이 없으면 <code>사용자 폴더\TrafficTest\results</code>)</li>
-  <li>macOS: <code>문서/TrafficTest/results</code></li>
+  <li>Windows: 프로그램 폴더 안 <code>results</code> 폴더 (쓰기 권한이 없으면 <code>사용자 폴더\TrafficAnalysis\results</code>)</li>
+  <li>macOS: <code>문서/TrafficAnalysis/results</code></li>
 </ul>
 <p>저장 위치를 바꾸려면 <b>테스트 이력</b>의 <b>찾아보기…</b>로 폴더를 고르거나, 경로를 입력하고 <b>적용</b>을 누릅니다. 칸을 비우고 적용하면 기본 폴더로 돌아갑니다. 이미 저장된 결과는 원래 폴더에 남아 있고, 이력 목록에는 새 폴더의 결과가 보입니다. <b>폴더 열기</b>는 탐색기(Finder)에서 저장 폴더를 엽니다.</p>
 <p>화면 오른쪽 위에서 <b>테마</b>(시스템 설정 / 라이트 / 다크), <b>글자</b> 크기, <b>화면</b> 배율을 고를 수 있습니다. 글자는 <b>A−</b> / <b>A+</b>로 10%씩 70~200% 사이에서 조절하고, 가운데 %를 누르면 100%로 돌아갑니다. 화면은 창 크기에 맞춰 자동으로 줄어들고, 화면 메뉴는 전체 배율을 조절합니다. 이 설정과 저장 위치는 다음 실행 때도 유지됩니다.</p>
@@ -174,7 +185,7 @@
   <tr><td>"server is busy"</td><td>상대 PC가 이미 다른 테스트를 하고 있습니다. 끝난 뒤 다시 시도하세요.</td></tr>
   <tr><td>UDP 손실이 높음</td><td>목표 대역폭이 회선 속도보다 높지 않은지 확인하세요. 1G 회선이면 950 Mbps 이하가 적당합니다. 받는 PC의 CPU 사용률도 확인하세요.</td></tr>
   <tr><td>속도가 기대보다 낮음</td><td>병렬 스트림을 늘리고, 링크 속도(1G/10G 협상), 케이블, 이중(Duplex) 설정을 확인하세요.</td></tr>
-  <tr><td>"포트 5210 사용 중" 오류</td><td>Traffic-Test가 이미 실행 중이거나 다른 프로그램이 포트를 쓰고 있습니다. 실행 중인 Traffic-Test를 종료하세요.</td></tr>
+  <tr><td>"포트 5210 사용 중" 오류</td><td>TrafficAnalysis가 이미 실행 중이거나 다른 프로그램이 포트를 쓰고 있습니다. 실행 중인 TrafficAnalysis를 종료하세요.</td></tr>
 </table>
 
 <h2 id="cli">11. 명령줄 사용</h2>
@@ -188,6 +199,7 @@ ttest client -c 192.168.1.10 -R -t 30 -P 4 --report report.html --csv result.csv
 # UDP 1 Gbps 수신
 ttest client -c 192.168.1.10 -R -u -b 1G</pre>
 <p><code>-R</code>을 빼면 반대로 Client가 보내고 Server가 받습니다. 전체 옵션은 <code>ttest client -h</code>로 볼 수 있습니다.</p>
+<p>PC 한 대로 ping 측정: <code>ttest ping 192.168.1.1 -t 60 -i 10 -l 1472</code> (<code>-P</code> 동시 ping 수, <code>-i</code> 간격 ms, <code>-l</code> 패킷 크기, <code>--report</code>, <code>--csv</code> 사용 가능)</p>
 </div>
 </body>
 </html>

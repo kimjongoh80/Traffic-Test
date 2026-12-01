@@ -54,7 +54,7 @@ func systemDark() bool {
 func openWindow(url string) bool {
 	dataPath := ""
 	if dir, err := os.UserCacheDir(); err == nil { // %LOCALAPPDATA%
-		dataPath = filepath.Join(dir, "TrafficTest", "WebView2")
+		dataPath = filepath.Join(dir, "TrafficAnalysis", "WebView2")
 		_ = os.MkdirAll(dataPath, 0o755)
 	}
 	w := webview2.NewWithOptions(webview2.WebViewOptions{

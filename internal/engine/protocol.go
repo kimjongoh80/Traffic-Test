@@ -1,4 +1,4 @@
-// Package engine implements the Traffic-Test measurement engine: a control
+// Package engine implements the TrafficAnalysis measurement engine: a control
 // protocol between a client and a server, TCP/UDP traffic generators and
 // receivers, and latency probing. It is shared by the CLI and the web GUI.
 package engine
@@ -26,7 +26,7 @@ const (
 
 // TestParams describes one test run. The client sends it to the server.
 type TestParams struct {
-	Protocol    string  `json:"protocol"`     // "tcp" or "udp"
+	Protocol    string  `json:"protocol"`     // "tcp", "udp" or "icmp" (Ping mode, no server)
 	Reverse     bool    `json:"reverse"`      // true: server sends, client receives
 	DurationSec float64 `json:"duration_sec"` // test length in seconds
 	Streams     int     `json:"streams"`      // parallel streams
@@ -44,7 +44,7 @@ func (p *TestParams) Normalize() error {
 	if p.Protocol == "" {
 		p.Protocol = "tcp"
 	}
-	if p.Protocol != "tcp" && p.Protocol != "udp" {
+	if p.Protocol != "tcp" && p.Protocol != "udp" && p.Protocol != "icmp" {
 		return fmt.Errorf("unknown protocol %q", p.Protocol)
 	}
 	if p.DurationSec <= 0 {
@@ -65,7 +65,9 @@ func (p *TestParams) Normalize() error {
 	if p.IntervalSec < 0.1 {
 		p.IntervalSec = 0.1
 	}
-	if p.Protocol == "udp" {
+	if p.Protocol == "icmp" {
+		p.normalizePing()
+	} else if p.Protocol == "udp" {
 		if p.Length <= 0 {
 			p.Length = 1460
 		}

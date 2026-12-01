@@ -80,7 +80,7 @@ func defaultResultsDir() string {
 	inBundle := exeErr == nil && strings.Contains(exe, ".app/Contents/MacOS")
 	if inBundle {
 		if home, err := os.UserHomeDir(); err == nil {
-			return filepath.Join(home, "Documents", "TrafficTest", "results")
+			return filepath.Join(home, "Documents", "TrafficAnalysis", "results")
 		}
 	}
 	if exe, err := exe, exeErr; err == nil {
@@ -94,7 +94,7 @@ func defaultResultsDir() string {
 		}
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, "TrafficTest", "results")
+		return filepath.Join(home, "TrafficAnalysis", "results")
 	}
 	return filepath.Join(os.TempDir(), "ttest-results")
 }

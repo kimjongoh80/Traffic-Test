@@ -1,4 +1,4 @@
-// Package gui serves the Traffic-Test web interface: a local HTTP server that
+// Package gui serves the TrafficAnalysis web interface: a local HTTP server that
 // drives the measurement engine and streams live results to the browser.
 package gui
 
@@ -75,9 +75,9 @@ func Run(opt Options) error {
 	if opt.WebAddr == "" {
 		opt.WebAddr = "127.0.0.1:8080"
 	}
-	// If Traffic-Test is already running, just bring its page up again.
+	// If TrafficAnalysis is already running, just bring its page up again.
 	if url, ok := runningInstance(opt.WebAddr); ok {
-		fmt.Println("Traffic-Test is already running:", url)
+		fmt.Println("TrafficAnalysis is already running:", url)
 		if opt.OpenBrowser {
 			openBrowser(url)
 			time.Sleep(time.Second)
@@ -108,7 +108,7 @@ func Run(opt Options) error {
 	if strings.HasPrefix(ln.Addr().String(), "0.0.0.0:") || strings.HasPrefix(ln.Addr().String(), "[::]:") {
 		url = "http://localhost:" + portOf(ln.Addr())
 	}
-	fmt.Printf("Traffic-Test GUI: %s\n", url)
+	fmt.Printf("TrafficAnalysis GUI: %s\n", url)
 	fmt.Printf("Results folder : %s\n", st.dir)
 
 	if opt.StartServer {
@@ -409,7 +409,11 @@ func (a *App) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Host = strings.TrimSpace(req.Host)
 	if req.Host == "" {
-		writeErr(w, 400, errors.New("서버 주소를 입력하세요"))
+		if req.Params.Protocol == "icmp" {
+			writeErr(w, 400, errors.New("대상 주소를 입력하세요"))
+		} else {
+			writeErr(w, 400, errors.New("서버 주소를 입력하세요"))
+		}
 		return
 	}
 	if req.Port == 0 {
@@ -427,8 +431,13 @@ func (a *App) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	req.Params.Criteria = &req.Criteria
+	role, target := "client", net.JoinHostPort(req.Host, fmt.Sprint(req.Port))
+	if req.Params.Protocol == "icmp" {
+		// Ping mode: this PC only, no server program on the other side.
+		role, target = "ping", req.Host
+	}
 	lt := &liveTest{
-		ID: newID(), Role: "client", Target: net.JoinHostPort(req.Host, fmt.Sprint(req.Port)),
+		ID: newID(), Role: role, Target: target,
 		Params: req.Params, Criteria: req.Criteria, StartedAt: time.Now(),
 	}
 	a.live, a.cancel = lt, cancel
@@ -454,7 +463,7 @@ func (a *App) runTest(ctx context.Context, lt *liveTest, req startReq) {
 		return
 	}
 	rec := &Record{
-		ID: lt.ID, Role: "client", CreatedAt: lt.StartedAt, Target: lt.Target,
+		ID: lt.ID, Role: lt.Role, CreatedAt: lt.StartedAt, Target: lt.Target,
 		Result: res, Criteria: req.Criteria, Verdict: engine.Evaluate(res, req.Criteria),
 	}
 	if ctx.Err() != nil {
@@ -555,7 +564,7 @@ func (a *App) handleQuit(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		time.Sleep(300 * time.Millisecond)
 		a.shutdown()
-		fmt.Println("Traffic-Test stopped from the web page.")
+		fmt.Println("TrafficAnalysis stopped from the web page.")
 		os.Exit(0)
 	}()
 }

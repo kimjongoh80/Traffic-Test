@@ -42,6 +42,8 @@
 
   // ---------- presets ----------
   const PRESETS = [
+    { name: '100M TCP 최대', p: { proto: 'tcp', streams: 2, bw: '', duration: 30, length: '' }, c: { bw: 90 } },
+    { name: '100M UDP 손실', p: { proto: 'udp', streams: 1, bw: 95, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 0.01, jit: 1 } },
     { name: '1G TCP 최대', p: { proto: 'tcp', streams: 4, bw: '', duration: 30, length: '' }, c: { bw: 900 } },
     { name: '1G UDP 손실', p: { proto: 'udp', streams: 1, bw: 950, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 0.01, jit: 1 } },
     { name: '10G TCP', p: { proto: 'tcp', streams: 8, bw: '', duration: 30, length: '' }, c: { bw: 9000 } },
@@ -51,14 +53,25 @@
     { name: '장시간 안정성', p: { proto: 'tcp', streams: 4, bw: 800, unit: '1e6', duration: 600, length: '' }, c: { bw: 750 } },
   ];
 
+  const PING_PRESETS = [
+    { name: '기본 (1초 간격)', p: { streams: 1, every: 1000, size: 56, duration: 60 } },
+    { name: '빠른 ping (10ms)', p: { streams: 1, every: 10, size: 56, duration: 60 } },
+    { name: '대용량 1472B', p: { streams: 1, every: 100, size: 1472, duration: 60 } },
+    { name: '부하 ping', p: { streams: 8, every: 1, size: 1472, duration: 30 } },
+    { name: '장시간 (10분)', p: { streams: 1, every: 200, size: 56, duration: 600 } },
+  ];
+
   // ---------- form ----------
   const seg = (id, v) => {
     const el = $(id);
     if (v !== undefined) el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     return el.querySelector('button.on').dataset.v;
   };
-  document.querySelectorAll('.seg').forEach(el => el.addEventListener('click', e => {
-    if (e.target.tagName !== 'BUTTON') return;
+  document.querySelectorAll('.seg').forEach(el => el.addEventListener('click', ev => {
+    // The click can land on the <small> caption inside a button.
+    const btn = ev.target.closest('button');
+    if (!btn || !el.contains(btn)) return;
+    const e = { target: btn };
     if (el.id === 'mode' && view && view.live) { toast('테스트가 끝난 뒤 Mode를 바꿀 수 있습니다.'); return; }
     seg(el.id, e.target.dataset.v);
     if (el.id === 'mode') {
@@ -74,15 +87,19 @@
     updateFormHints(); saveForm();
   }));
   const isClientMode = () => seg('mode') === 'client';
+  const isPingMode = () => seg('mode') === 'ping';
   function applyMode() {
-    const client = isClientMode();
-    $('serverPane').hidden = client;
-    $('clientPane').hidden = !client;
+    const mode = seg('mode');
+    $('serverPane').hidden = mode !== 'server';
+    $('clientPane').hidden = mode !== 'client';
+    $('pingPane').hidden = mode !== 'ping';
     $('formErr').textContent = '';
     if (!view || (!view.live && !view.record)) {
-      $('stateSub').textContent = client
+      $('stateSub').textContent = mode === 'client'
         ? 'Server PC에서 서버를 시작한 뒤, Server 주소를 입력하고 테스트 시작을 누르세요.'
-        : '서버 시작을 누르면 Client PC가 테스트를 시작할 때까지 트래픽 없이 대기합니다.';
+        : mode === 'ping'
+          ? '이 PC 한 대로 측정합니다. ping에 응답하는 대상 주소를 입력하고 Ping 시작을 누르세요.'
+          : '서버 시작을 누르면 Client PC가 테스트를 시작할 때까지 트래픽 없이 대기합니다.';
     }
   }
 
@@ -93,7 +110,8 @@
     $('length').placeholder = udp ? '1460' : '128K';
   }
 
-  const formFields = ['srvPort', 'host', 'port', 'duration', 'streams', 'bw', 'bwUnit', 'length', 'latency', 'cBw', 'cLoss', 'cRtt', 'cJit'];
+  const formFields = ['srvPort', 'host', 'port', 'duration', 'streams', 'bw', 'bwUnit', 'length', 'latency', 'cBw', 'cLoss', 'cRtt', 'cJit',
+    'pHost', 'pDuration', 'pStreams', 'pEvery', 'pSize', 'pcLoss', 'pcRtt', 'pcJit'];
   function saveForm() {
     const f = { proto: seg('proto'), mode: seg('mode') };
     formFields.forEach(k => f[k] = $(k).value);
@@ -129,6 +147,38 @@
     b.onclick = () => applyPreset(pr);
     $('presets').appendChild(b);
   });
+  PING_PRESETS.forEach(pr => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.textContent = pr.name;
+    b.onclick = () => {
+      $('pStreams').value = pr.p.streams; $('pEvery').value = pr.p.every;
+      $('pSize').value = pr.p.size; $('pDuration').value = pr.p.duration;
+      saveForm();
+      toast(`프리셋 적용: ${pr.name}`, 1800);
+    };
+    $('pingPresets').appendChild(b);
+  });
+
+  function readPingForm() {
+    const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : 0; };
+    return {
+      host: $('pHost').value.trim(),
+      params: {
+        protocol: 'icmp',
+        duration_sec: num('pDuration') || 60,
+        streams: Math.max(1, Math.round(num('pStreams')) || 1),
+        length: Math.round(num('pSize')) || 56,
+        interval_sec: 1,
+        latency_ms: Math.max(1, Math.round(num('pEvery')) || 100),
+      },
+      criteria: {
+        max_loss_pct: num('pcLoss'),
+        check_loss: $('pcLoss').value.trim() !== '',
+        max_rtt_ms: num('pcRtt'),
+        max_jitter_ms: num('pcJit'),
+      },
+    };
+  }
 
   function readForm() {
     const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : 0; };
@@ -217,32 +267,42 @@
   function resetView(id, params, criteria, startedAt, live) {
     view = { id, params, criteria: criteria || {}, intervals: [], startedAt: startedAt ? new Date(startedAt) : new Date(), live, record: null };
     const udp = params.protocol === 'udp';
-    charts.bw.setSeries([{ name: '합계', color: '--s1' }]);
+    const icmp = params.protocol === 'icmp';
+    charts.bw.setSeries([{ name: icmp ? '응답 데이터량' : '합계', color: '--s1' }]);
     charts.rtt.setSeries([{ name: '평균', color: '--s1' }, { name: '최대', color: '--s2', width: 1.5 }]);
     charts.jit.setSeries(udp
       ? [{ name: 'UDP 지터', color: '--s3' }, { name: 'RTT 지터', color: '--s2', width: 1.5, dash: [4, 3] }]
       : [{ name: 'RTT 지터', color: '--s3' }]);
     charts.loss.setSeries(udp
       ? [{ name: '패킷 손실률', color: '--s4' }]
-      : [{ name: 'RTT 프로브 손실률', color: '--s4' }]);
+      : [{ name: icmp ? 'Ping 손실률' : 'RTT 프로브 손실률', color: '--s4' }]);
+    $('chBwTitle').textContent = icmp ? '응답 데이터량 (참고용, 대역폭 아님)' : '대역폭';
+    $('chRttTitle').textContent = icmp ? '지연시간 (Ping RTT)' : '지연시간 (RTT)';
     $('chJitTitle').textContent = udp ? '지터 (UDP · RTT)' : '지터 (RTT 변동)';
-    $('chLossTitle').textContent = udp ? '패킷 손실' : '프로브 손실 (TCP는 재전송으로 손실이 보정됨)';
+    $('chLossTitle').textContent = udp ? '패킷 손실' : icmp ? 'Ping 손실 (1초 안에 응답 없음)' : '프로브 손실 (TCP는 재전송으로 손실이 보정됨)';
+    $('kBw').querySelector('.k-label').textContent = icmp ? '응답 데이터량 (참고)' : '대역폭';
     Object.values(charts).forEach(c => c.opts.xMax = params.duration_sec);
     const c = view.criteria;
     charts.bw.setThreshold(c.min_bits_per_sec > 0 ? { value: c.min_bits_per_sec, label: '최소 ' + fmtBits(c.min_bits_per_sec) } : null);
     charts.rtt.setThreshold(c.max_rtt_ms > 0 ? { value: c.max_rtt_ms, label: '최대 ' + fmtMs(c.max_rtt_ms) } : null);
     charts.jit.setThreshold(c.max_jitter_ms > 0 ? { value: c.max_jitter_ms, label: '최대 ' + fmtMs(c.max_jitter_ms, 3) } : null);
-    charts.loss.setThreshold(udp && c.check_loss && c.max_loss_pct > 0 ? { value: c.max_loss_pct, label: '최대 ' + fmtPct(c.max_loss_pct) } : null);
+    charts.loss.setThreshold((udp || icmp) && c.check_loss && c.max_loss_pct > 0 ? { value: c.max_loss_pct, label: '최대 ' + fmtPct(c.max_loss_pct) } : null);
     $('summaryBox').hidden = true;
     $('verdict').hidden = true;
     $('intervalTable').querySelector('tbody').innerHTML = '';
-    buildTableHeads(udp);
+    buildTableHeads(params.protocol);
     renderStreams();
     renderKpis();
     setProgress(0);
   }
 
-  function buildTableHeads(udp) {
+  function buildTableHeads(proto) {
+    const udp = proto === 'udp';
+    if (proto === 'icmp') {
+      $('streamTable').querySelector('thead').innerHTML = '<tr><th>ping</th><th>보냄</th><th>응답</th><th>손실</th><th>손실률</th><th>지터</th><th>응답 데이터</th></tr>';
+      $('intervalTable').querySelector('thead').innerHTML = '<tr><th>구간</th><th>보냄</th><th>응답</th><th>손실률</th><th>RTT 평균</th><th>RTT 최소</th><th>RTT 최대</th><th>지터</th></tr>';
+      return;
+    }
     $('streamTable').querySelector('thead').innerHTML = udp
       ? '<tr><th>스트림</th><th>현재 대역폭</th><th>평균 대역폭</th><th>수신량</th><th>수신 패킷</th><th>손실</th><th>손실률</th><th>지터</th><th>순서 뒤바뀜</th></tr>'
       : '<tr><th>스트림</th><th>현재 대역폭</th><th>평균 대역폭</th><th>수신량</th></tr>';
@@ -281,6 +341,12 @@
     const l = iv.latency && iv.latency.received > 0 ? iv.latency : null;
     const s = iv.sum;
     const tr = document.createElement('tr');
+    if (view.params.protocol === 'icmp') {
+      const L = iv.latency || { sent: 0, received: 0, loss_pct: 0 };
+      tr.innerHTML = `<td>${iv.start.toFixed(1)}–${iv.end.toFixed(1)}s</td><td>${fmtInt(L.sent)}</td><td>${fmtInt(L.received)}</td><td>${fmtPct(L.loss_pct || 0)}</td><td>${l ? fmtMs(l.avg_ms) : '-'}</td><td>${l ? fmtMs(l.min_ms) : '-'}</td><td>${l ? fmtMs(l.max_ms) : '-'}</td><td>${l && l.received > 1 ? fmtMs(l.jitter_ms, 3) : '-'}</td>`;
+      $('intervalTable').querySelector('tbody').appendChild(tr);
+      return;
+    }
     tr.innerHTML = udp
       ? `<td>${iv.start.toFixed(1)}–${iv.end.toFixed(1)}s</td><td>${fmtBytes(s.bytes)}</td><td>${fmtBits(s.bits_per_sec, true)}</td><td>${fmtMs(s.jitter_ms || 0, 3)}</td><td>${fmtInt(s.lost || 0)}/${fmtInt((s.packets || 0) + (s.lost || 0))}</td><td>${fmtPct(s.loss_pct || 0)}</td><td>${l ? fmtMs(l.avg_ms) : '-'}</td><td>${l ? fmtMs(l.max_ms) : '-'}</td>`
       : `<td>${iv.start.toFixed(1)}–${iv.end.toFixed(1)}s</td><td>${fmtBytes(s.bytes)}</td><td>${fmtBits(s.bits_per_sec, true)}</td><td>${l ? fmtMs(l.avg_ms) : '-'}</td><td>${l ? fmtMs(l.max_ms) : '-'}</td><td>${l ? fmtMs(l.jitter_ms) : '-'}</td>`;
@@ -359,6 +425,11 @@
       const total = done ? S.packets_sent || 0 : a.total;
       kpi('kLoss', fmtPct(lossPct), `${fmtInt(lost)} / ${fmtInt(total)} 패킷` + (done && S.out_of_order ? ` · 순서 뒤바뀜 ${fmtInt(S.out_of_order)}` : ''),
         lossPct != null ? judge(c.check_loss, lossPct <= c.max_loss_pct) : undefined);
+    } else if (view.params.protocol === 'icmp') {
+      const lp = done ? (S.loss_pct || 0) : a.lossCur;
+      const lost = done ? S.lost || 0 : a.lost, total = done ? S.packets_sent || 0 : a.total;
+      kpi('kLoss', lp == null ? '-' : fmtPct(lp), `${fmtInt(lost)} / ${fmtInt(total)} ping 응답 없음`,
+        lp != null ? judge(c.check_loss, lp <= c.max_loss_pct) : undefined);
     } else {
       const lp = done ? (L ? L.loss_pct : null) : a.lossCur;
       kpi('kLoss', lp == null ? '-' : fmtPct(lp), 'TCP: RTT 프로브 손실률', undefined);
@@ -371,6 +442,25 @@
     const udp = view.params.protocol === 'udp';
     const ivs = view.intervals, full = fullIntervals();
     const lastFull = full[full.length - 1];
+    if (view.params.protocol === 'icmp') {
+      const final = view.record && view.record.result ? view.record.result.summary.streams : null;
+      const n = ivs[0].streams.length, rows = [], tot = { recv: 0, lost: 0, bytes: 0 };
+      for (let i = 0; i < n; i++) {
+        let recv = 0, lost = 0, bytes = 0, js = [];
+        ivs.forEach(iv => { const s = iv.streams[i]; if (!s) return; recv += s.packets || 0; lost += s.lost || 0; bytes += s.bytes; if (s.jitter_ms) js.push(s.jitter_ms); });
+        let jit = js.length ? js.reduce((a, b) => a + b, 0) / js.length : null;
+        if (final && final[i]) { recv = final[i].packets || 0; lost = final[i].lost || 0; bytes = final[i].bytes; jit = final[i].jitter_ms ?? jit; }
+        tot.recv += recv; tot.lost += lost; tot.bytes += bytes;
+        const sent = recv + lost;
+        rows.push(`<tr><td>#${i + 1}</td><td>${fmtInt(sent)}</td><td>${fmtInt(recv)}</td><td>${fmtInt(lost)}</td><td>${fmtPct(sent ? lost * 100 / sent : 0)}</td><td>${jit == null ? '-' : fmtMs(jit, 3)}</td><td>${fmtBytes(bytes)}</td></tr>`);
+      }
+      if (n > 1) {
+        const sent = tot.recv + tot.lost;
+        rows.push(`<tr class="sum"><td>합계</td><td>${fmtInt(sent)}</td><td>${fmtInt(tot.recv)}</td><td>${fmtInt(tot.lost)}</td><td>${fmtPct(sent ? tot.lost * 100 / sent : 0)}</td><td></td><td>${fmtBytes(tot.bytes)}</td></tr>`);
+      }
+      tb.innerHTML = rows.join('');
+      return;
+    }
     const n = ivs[0].streams.length;
     const dur = ivs.reduce((s, iv) => s + iv.end - iv.start, 0);
     const final = view.record && view.record.result ? view.record.result.summary.streams : null;
@@ -402,7 +492,9 @@
   const dirLabel = (p, role) => role === 'server'
     ? (p.reverse ? 'Server 모드 · 이 PC → Client' : 'Server 모드 · Client → 이 PC')
     : (p.reverse ? 'Client 모드 · Server → 이 PC' : 'Client 모드 · 이 PC → Server');
-  const describe = (p, role) => `${p.protocol.toUpperCase()} · ${dirLabel(p, role)} · 스트림 ${p.streams} · ${p.duration_sec}초` + (p.bandwidth ? ` · 목표 ${fmtBits(p.bandwidth)}` : '');
+  const describe = (p, role) => p.protocol === 'icmp'
+    ? `Ping (이 PC 단독) · 동시 ${p.streams} · 간격 ${p.latency_ms} ms · ${fmtInt(p.length)} 바이트 · ${p.duration_sec}초`
+    : `${p.protocol.toUpperCase()} · ${dirLabel(p, role)} · 스트림 ${p.streams} · ${p.duration_sec}초` + (p.bandwidth ? ` · 목표 ${fmtBits(p.bandwidth)}` : '');
 
   const CHECK_NAMES = { bandwidth: '평균 대역폭', loss: '패킷 손실률', rtt: '평균 RTT', jitter: '지터' };
 
@@ -418,7 +510,16 @@
     vd.className = 'verdict ' + (!v.evaluated ? 'none' : v.pass ? 'pass' : 'fail');
     vd.textContent = !v.evaluated ? '판정 기준 없음' : v.pass ? 'PASS' : 'FAIL';
 
-    const items = [
+    const L0 = s.latency;
+    const items = r.params.protocol === 'icmp' ? [
+      ['보냄 / 응답', `${fmtInt(s.packets_sent || 0)} / ${fmtInt(s.packets_received || 0)}`],
+      ['손실', `${fmtPct(s.loss_pct || 0)} (${fmtInt(s.lost || 0)}/${fmtInt(s.packets_sent || 0)})`],
+      ['RTT 평균 / p95', L0 && L0.received ? `${fmtMs(L0.avg_ms)} / ${fmtMs(L0.p95_ms)}` : '-'],
+      ['RTT 최소 / 최대', L0 && L0.received ? `${fmtMs(L0.min_ms)} / ${fmtMs(L0.max_ms)}` : '-'],
+      ['지터 (RTT 변동)', L0 && L0.received > 1 ? fmtMs(L0.jitter_ms, 3) : '-'],
+      ['응답 데이터량 (참고)', `${fmtBytes(s.bytes)} · ${fmtBits(s.bits_per_sec, true)}`],
+      ['측정 시간', s.duration_sec.toFixed(2) + ' 초'],
+    ] : [
       ['평균 대역폭', fmtBits(s.bits_per_sec, true)],
       ['최소 / 최대', `${fmtBits(s.min_bits_per_sec)} / ${fmtBits(s.max_bits_per_sec)}`],
       ['수신량 (송신량)', `${fmtBytes(s.bytes)} (${fmtBytes(s.sent_bytes)})`],
@@ -429,13 +530,15 @@
       ['UDP 지터', fmtMs(s.jitter_ms || 0, 3)],
       ['순서 뒤바뀜', fmtInt(s.out_of_order || 0)]);
     const L = s.latency;
-    if (L && L.received) items.push(
+    if (r.params.protocol !== 'icmp' && L && L.received) items.push(
       ['RTT 평균 / p95', `${fmtMs(L.avg_ms)} / ${fmtMs(L.p95_ms)}`],
       ['RTT 최소 / 최대', `${fmtMs(L.min_ms)} / ${fmtMs(L.max_ms)}`],
       ['RTT 지터', fmtMs(L.jitter_ms)],
       ['프로브 손실', `${fmtPct(L.loss_pct)} (${L.sent - L.received}/${L.sent})`]);
     $('summaryGrid').innerHTML = items.map(([k, val]) => `<div><span>${k}</span><b>${val}</b></div>`).join('');
-    $('summaryMeta').textContent = r.client_host && r.server_host
+    $('summaryMeta').textContent = r.params.protocol === 'icmp'
+      ? `${r.client_host || '이 PC'} → ${r.server_host ? r.server_host + ' (' + r.server + ')' : r.server}`
+      : r.client_host && r.server_host
       ? (r.params.reverse ? `${r.server_host} → ${r.client_host}` : `${r.client_host} → ${r.server_host}`) : '';
     $('checks').innerHTML = v.evaluated
       ? `<table><thead><tr><th>판정 항목</th><th>기준</th><th>측정값</th><th>결과</th></tr></thead><tbody>${v.checks.map(c =>
@@ -464,17 +567,19 @@
   function stopLiveTimer() { clearInterval(liveTimer); liveTimer = null; }
 
   function setRunning(running) {
-    const b = $('startBtn');
-    b.textContent = running ? '테스트 중지' : '테스트 시작';
-    b.className = 'btn big ' + (running ? 'danger' : 'primary');
-    b.dataset.running = running ? '1' : '';
+    [['startBtn', '테스트'], ['pingBtn', 'Ping']].forEach(([id, label]) => {
+      const b = $(id);
+      b.textContent = running ? `${label} 중지` : `${label} 시작`;
+      b.className = 'btn big ' + (running ? 'danger' : 'primary');
+      b.dataset.running = running ? '1' : '';
+    });
   }
 
   function beginLive(lt) {
     resetView(lt.id, lt.params, lt.criteria, lt.started_at, true);
     view.target = lt.target;
     view.role = lt.role;
-    $('stateText').textContent = lt.role === 'server' ? 'Client 요청으로 트래픽 송신 중' : '테스트 진행 중';
+    $('stateText').textContent = lt.role === 'server' ? 'Client 요청으로 트래픽 송신 중' : lt.role === 'ping' ? 'Ping 측정 중' : '테스트 진행 중';
     (lt.intervals || []).forEach(addInterval);
     if (lt.role === 'server') renderServer(state.server || {});
     else setRunning(true);
@@ -482,25 +587,26 @@
   }
 
   // ---------- actions ----------
-  $('startBtn').onclick = async () => {
+  async function startOrStop(btnId, req, hostId, missing) {
     $('formErr').textContent = '';
-    if ($('startBtn').dataset.running) {
+    if ($(btnId).dataset.running) {
       try { await api('/api/test/stop', {}); } catch (e) { toast(e.message); }
       return;
     }
-    const req = readForm();
-    if (!req.host) { $('formErr').textContent = '상대 PC 주소를 입력하세요.'; $('host').focus(); return; }
+    if (!req.host) { $('formErr').textContent = missing; $(hostId).focus(); return; }
     saveForm();
-    $('startBtn').disabled = true;
+    $(btnId).disabled = true;
     try {
       const lt = await api('/api/test/start', req);
       if (!view || view.id !== lt.id) beginLive(lt);
     } catch (e) {
       $('formErr').textContent = e.message;
     } finally {
-      $('startBtn').disabled = false;
+      $(btnId).disabled = false;
     }
-  };
+  }
+  $('startBtn').onclick = () => startOrStop('startBtn', readForm(), 'host', '상대 PC 주소를 입력하세요.');
+  $('pingBtn').onclick = () => startOrStop('pingBtn', readPingForm(), 'pHost', 'ping을 보낼 대상 주소를 입력하세요.');
 
   $('srvStartBtn').onclick = async () => {
     $('formErr').textContent = '';
@@ -574,8 +680,8 @@
     tb.innerHTML = list.map(r => {
       const tag = !r.evaluated ? '<span class="tag none">-</span>' : r.pass ? '<span class="tag pass">PASS</span>' : '<span class="tag fail">FAIL</span>';
       return `<tr data-id="${esc(r.id)}"><td>${fmtTime(r.created_at)}${r.stopped ? ' <span class="muted small">(중지)</span>' : ''}</td><td>${esc(r.target)}</td>` +
-        `<td>${r.protocol.toUpperCase()} ${r.role === 'server' ? 'Server(송신)' : 'Client(수신)'} ×${r.streams} · ${r.duration_sec.toFixed(0)}s</td>` +
-        `<td>${fmtBits(r.bits_per_sec, true)}</td><td>${r.protocol === 'udp' ? fmtPct(r.loss_pct || 0) : '-'}</td><td>${r.rtt_ms ? fmtMs(r.rtt_ms) : '-'}</td>` +
+        `<td>${r.protocol === 'icmp' ? 'Ping 단독' : r.protocol.toUpperCase() + ' ' + (r.role === 'server' ? 'Server(송신)' : 'Client(수신)')} ×${r.streams} · ${r.duration_sec.toFixed(0)}s</td>` +
+        `<td>${r.protocol === 'icmp' ? '-' : fmtBits(r.bits_per_sec, true)}</td><td>${r.protocol === 'udp' || r.protocol === 'icmp' ? fmtPct(r.loss_pct || 0) : '-'}</td><td>${r.rtt_ms ? fmtMs(r.rtt_ms) : '-'}</td>` +
         `<td>${tag}</td><td><a class="link" href="/api/results/${esc(r.id)}/report" target="_blank">보기</a> · <a class="link" href="/api/results/${esc(r.id)}/csv">CSV</a></td>` +
         `<td><button class="icon-btn" data-del="${esc(r.id)}" title="삭제">✕</button></td></tr>`;
     }).join('');
@@ -672,7 +778,7 @@
   loadForm();
   applyMode();
   updateFormHints();
-  buildTableHeads(seg('proto') === 'udp');
+  buildTableHeads(isPingMode() ? 'icmp' : seg('proto'));
   renderStreams();
   refreshStatus();
   refreshHistory();

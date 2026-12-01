@@ -2,11 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Traffic-Test</string>
-  <key>CFBundleDisplayName</key><string>Traffic-Test</string>
-  <key>CFBundleIdentifier</key><string>io.github.kimjongoh80.traffictest</string>
-  <key>CFBundleExecutable</key><string>TrafficTest</string>
-  <key>CFBundleIconFile</key><string>TrafficTest</string>
+  <key>CFBundleName</key><string>TrafficAnalysis</string>
+  <key>CFBundleDisplayName</key><string>TrafficAnalysis</string>
+  <key>CFBundleIdentifier</key><string>io.github.kimjongoh80.trafficanalysis</string>
+  <key>CFBundleExecutable</key><string>TrafficAnalysis</string>
+  <key>CFBundleIconFile</key><string>TrafficAnalysis</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>__VERSION__</string>
   <key>CFBundleVersion</key><string>__VERSION__</string>
