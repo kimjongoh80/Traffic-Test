@@ -1,4 +1,4 @@
-// Package gui serves the TrafficAnalysis web interface: a local HTTP server that
+// Package gui serves the J-TrafficAnalysis web interface: a local HTTP server that
 // drives the measurement engine and streams live results to the browser.
 package gui
 
@@ -75,9 +75,9 @@ func Run(opt Options) error {
 	if opt.WebAddr == "" {
 		opt.WebAddr = "127.0.0.1:8080"
 	}
-	// If TrafficAnalysis is already running, just bring its page up again.
+	// If J-TrafficAnalysis is already running, just bring its page up again.
 	if url, ok := runningInstance(opt.WebAddr); ok {
-		fmt.Println("TrafficAnalysis is already running:", url)
+		fmt.Println("J-TrafficAnalysis is already running:", url)
 		if opt.OpenBrowser {
 			openBrowser(url)
 			time.Sleep(time.Second)
@@ -108,7 +108,7 @@ func Run(opt Options) error {
 	if strings.HasPrefix(ln.Addr().String(), "0.0.0.0:") || strings.HasPrefix(ln.Addr().String(), "[::]:") {
 		url = "http://localhost:" + portOf(ln.Addr())
 	}
-	fmt.Printf("TrafficAnalysis GUI: %s\n", url)
+	fmt.Printf("J-TrafficAnalysis GUI: %s\n", url)
 	fmt.Printf("Results folder : %s\n", st.dir)
 
 	if opt.StartServer {
@@ -254,7 +254,7 @@ type statusResp struct {
 	Version    string    `json:"version"`
 	Hostname   string    `json:"hostname"`
 	OS         string    `json:"os"`
-	Addresses  []string  `json:"addresses"`
+	Interfaces []NetIf   `json:"interfaces"`
 	Server     srvStatus `json:"server"`
 	Live       *liveTest `json:"live,omitempty"`
 	ResultsDir string    `json:"results_dir"`
@@ -264,25 +264,6 @@ type srvStatus struct {
 	Running bool   `json:"running"`
 	Port    int    `json:"port"`
 	Error   string `json:"error,omitempty"`
-}
-
-func localAddrs() []string {
-	var out []string
-	ifs, _ := net.Interfaces()
-	for _, ifc := range ifs {
-		if ifc.Flags&net.FlagUp == 0 || ifc.Flags&net.FlagLoopback != 0 {
-			continue
-		}
-		addrs, _ := ifc.Addrs()
-		for _, ad := range addrs {
-			ipn, ok := ad.(*net.IPNet)
-			if !ok || ipn.IP.IsLinkLocalUnicast() {
-				continue
-			}
-			out = append(out, fmt.Sprintf("%s (%s)", ipn.IP.String(), ifc.Name))
-		}
-	}
-	return out
 }
 
 func (a *App) serverStatus() srvStatus {
@@ -306,7 +287,7 @@ func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {
 	a.testMu.Unlock()
 	writeJSON(w, 200, statusResp{
 		Version: a.opt.Version, Hostname: a.host, OS: runtime.GOOS + "/" + runtime.GOARCH,
-		Addresses: localAddrs(), Server: a.serverStatus(), Live: live, ResultsDir: a.store.Dir(),
+		Interfaces: localInterfaces(), Server: a.serverStatus(), Live: live, ResultsDir: a.store.Dir(),
 	})
 }
 
@@ -564,7 +545,7 @@ func (a *App) handleQuit(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		time.Sleep(300 * time.Millisecond)
 		a.shutdown()
-		fmt.Println("TrafficAnalysis stopped from the web page.")
+		fmt.Println("J-TrafficAnalysis stopped from the web page.")
 		os.Exit(0)
 	}()
 }

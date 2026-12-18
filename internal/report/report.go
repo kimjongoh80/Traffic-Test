@@ -271,7 +271,7 @@ func buildCharts(r *engine.Result, c engine.Criteria) []template.HTML {
 			loss[i] = l.LossPct
 		}
 	}
-	const c1, c2, c3, c4 = "#2563eb", "#db2777", "#059669", "#d97706"
+	const c1, c2, c3, c4 = "#4f46e5", "#db2777", "#059669", "#d97706"
 	msFmt := func(v float64) string { return trim(fmt.Sprintf("%.3f", v)) }
 	out := []template.HTML{}
 	bwTitle, bwName := "대역폭", "대역폭 (bps)"

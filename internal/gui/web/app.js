@@ -652,19 +652,59 @@
       : (s.error ? `서버 시작 실패: ${s.error}` : '서버가 꺼져 있습니다.');
   }
 
+  // ---------- this PC's addresses ----------
+  // A PC with VMware/VirtualBox/Hyper-V/VPN adapters can have many addresses.
+  // Show the one in use (default route) up front and fold the rest away.
+  let lastIfKey = '';
   function renderAddrs(list) {
-    const v4 = list.filter(a => !a.includes(':')), v6 = list.filter(a => a.includes(':'));
-    const row = (a, cls) => { const m = a.match(/^(\S+) \((.*)\)$/) || [a, a, '']; return `<div class="${cls}"><b>${esc(m[1])}</b><span>${esc(m[2])}</span></div>`; };
-    $('ipList').innerHTML = list.length ? v4.map(a => row(a, '')).join('') + v6.map(a => row(a, 'v6')).join('') : '<span class="muted">네트워크 연결 없음</span>';
+    const key = JSON.stringify(list);
+    if (key === lastIfKey) return;
+    lastIfKey = key;
+    const v4 = list.filter(n => !n.v6);
+    const main = v4.find(n => n.primary) || v4.find(n => !n.virtual) || v4[0];
+    const phys = v4.filter(n => !n.virtual), virt = v4.filter(n => n.virtual), v6 = list.filter(n => n.v6);
+
+    // top bar: one chip + "+N" button with a popover listing everything
+    const chip = $('addrs'), more = $('addrMore');
+    if (main) {
+      chip.innerHTML = `<b>${esc(main.ip)}</b><span>${esc(main.name)}</span>`;
+      chip.title = main.primary ? '기본 경로(인터넷)에 쓰이는 주소' : '';
+      chip.hidden = false;
+    } else chip.hidden = true;
+    const others = list.length - (main ? 1 : 0);
+    more.hidden = others <= 0;
+    more.textContent = '+' + others;
+    const item = n => `<li${n === main ? ' class="main"' : ''}><b>${esc(n.ip)}</b><span>${esc(n.name)}</span></li>`;
+    const group = (title, arr) => arr.length ? `<h4>${title} <small>${arr.length}</small></h4><ul>${arr.map(item).join('')}</ul>` : '';
+    $('addrPop').innerHTML = group('물리 어댑터', phys) + group('가상 어댑터 (VM·VPN 등)', virt) + group('IPv6', v6) ||
+      '<p class="muted">네트워크 연결 없음</p>';
+
+    // Server pane: physical addresses big, virtual ones folded
+    const row = n => `<div class="${n.primary ? 'primary' : ''}"><b>${esc(n.ip)}</b><span>${n.primary ? '<i class="pill">사용 중</i>' : ''}${esc(n.name)}</span></div>`;
+    const fold = (label, arr, cls) => arr.length ? `<details class="ip-fold ${cls}"><summary>${label} ${arr.length}개</summary>${arr.map(row).join('')}</details>` : '';
+    const top = phys.length ? phys : virt.slice(0, 1);
+    const rest = phys.length ? virt : virt.slice(1);
+    const open = new Set([...document.querySelectorAll('#ipList details[open]')].map(d => d.className));
+    $('ipList').innerHTML = list.length
+      ? top.map(row).join('') + fold('가상 어댑터', rest, 'virt') + fold('IPv6 주소', v6, 'v6')
+      : '<span class="muted">네트워크 연결 없음</span>';
+    document.querySelectorAll('#ipList details').forEach(d => { if (open.has(d.className)) d.open = true; });
   }
+  (function initAddrPop() {
+    const pop = $('addrPop'), btn = $('addrMore');
+    const show = on => { pop.hidden = !on; btn.setAttribute('aria-expanded', on); };
+    btn.addEventListener('click', e => { e.stopPropagation(); show(pop.hidden); });
+    pop.addEventListener('click', e => e.stopPropagation());
+    document.addEventListener('click', () => show(false));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') show(false); });
+  })();
 
   async function refreshStatus() {
     try {
       const st = await api('/api/status');
       $('hostname').textContent = st.hostname;
       $('version').textContent = 'v' + st.version;
-      $('addrs').textContent = (st.addresses || []).filter(a => !a.includes(':')).join('  ·  ');
-      renderAddrs(st.addresses || []);
+      renderAddrs(st.interfaces || []);
       if (document.activeElement !== $('resultsDir')) $('resultsDir').value = st.results_dir;
       renderServer(st.server);
       if (st.live && (!view || view.id !== st.live.id)) beginLive(st.live);

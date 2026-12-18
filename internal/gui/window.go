@@ -8,7 +8,7 @@ import "runtime"
 func init() { runtime.LockOSThread() }
 
 const (
-	windowTitle  = "TrafficAnalysis"
+	windowTitle  = "J-TrafficAnalysis"
 	windowWidth  = 1440
 	windowHeight = 940
 )

@@ -13,9 +13,9 @@ static void ttSetupMenu(void) {
 	NSMenuItem *appItem = [[NSMenuItem alloc] init];
 	[bar addItem:appItem];
 	NSMenu *appMenu = [[NSMenu alloc] init];
-	[appMenu addItemWithTitle:@"Hide TrafficAnalysis" action:@selector(hide:) keyEquivalent:@"h"];
+	[appMenu addItemWithTitle:@"Hide J-TrafficAnalysis" action:@selector(hide:) keyEquivalent:@"h"];
 	[appMenu addItem:[NSMenuItem separatorItem]];
-	[appMenu addItemWithTitle:@"Quit TrafficAnalysis" action:@selector(terminate:) keyEquivalent:@"q"];
+	[appMenu addItemWithTitle:@"Quit J-TrafficAnalysis" action:@selector(terminate:) keyEquivalent:@"q"];
 	[appItem setSubmenu:appMenu];
 
 	NSMenuItem *editItem = [[NSMenuItem alloc] init];
