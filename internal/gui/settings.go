@@ -12,8 +12,8 @@ import (
 )
 
 // Settings are user preferences kept between runs, in the user's config
-// folder (%AppData%\TrafficAnalysis on Windows, ~/Library/Application Support/
-// TrafficAnalysis on macOS), so they survive updates of the program itself.
+// folder (%AppData%\J-TrafficAnalysis on Windows, ~/Library/Application Support/
+// J-TrafficAnalysis on macOS), so they survive updates of the program itself.
 type Settings struct {
 	Theme      string  `json:"theme"`       // system, light or dark
 	UIScale    float64 `json:"ui_scale"`    // multiplier on top of the automatic size
@@ -28,17 +28,49 @@ func settingsPath() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(d, "TrafficAnalysis", "settings.json")
+	return filepath.Join(d, appDirName, "settings.json")
 }
 
-// legacySettingsPath is where versions before the rename (TrafficTest)
-// kept their settings; it is read once when the new file does not exist yet.
-func legacySettingsPath() string {
+// appDirName names the program's folders (settings, results, WebView2
+// cache). legacyDirNames are the names used before each rename, newest
+// first; their data is picked up when the new folder does not exist yet.
+const appDirName = "J-TrafficAnalysis"
+
+var legacyDirNames = []string{"TrafficAnalysis", "TrafficTest"}
+
+// legacySettingsPaths are where versions before the renames kept their
+// settings; the first one found is read when the new file does not exist yet.
+func legacySettingsPaths() []string {
 	d, err := os.UserConfigDir()
 	if err != nil {
-		return ""
+		return nil
 	}
-	return filepath.Join(d, "TrafficTest", "settings.json")
+	var out []string
+	for _, n := range legacyDirNames {
+		out = append(out, filepath.Join(d, n, "settings.json"))
+	}
+	return out
+}
+
+// preferExisting returns path built with the current folder name, unless only
+// a folder from before a rename exists, in which case that one is kept so the
+// user's test history stays visible.
+func preferExisting(build func(name string) string) string {
+	cur := build(appDirName)
+	if _, err := os.Stat(cur); err == nil {
+		return cur
+	}
+	for _, n := range legacyDirNames {
+		if p := build(n); dirExists(p) {
+			return p
+		}
+	}
+	return cur
+}
+
+func dirExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && st.IsDir()
 }
 
 func loadSettings() Settings {
@@ -46,9 +78,12 @@ func loadSettings() Settings {
 	if p := settingsPath(); p != "" {
 		if b, err := os.ReadFile(p); err == nil {
 			_ = json.Unmarshal(b, &s)
-		} else if lp := legacySettingsPath(); lp != "" {
-			if b, err := os.ReadFile(lp); err == nil {
-				_ = json.Unmarshal(b, &s)
+		} else {
+			for _, lp := range legacySettingsPaths() {
+				if b, err := os.ReadFile(lp); err == nil {
+					_ = json.Unmarshal(b, &s)
+					break
+				}
 			}
 		}
 	}
@@ -136,7 +171,7 @@ func (a *App) handleResultsDir(w http.ResponseWriter, r *http.Request) {
 	}
 	dir := strings.TrimSpace(req.Dir)
 	if dir != "" && !filepath.IsAbs(dir) {
-		writeJSON(w, 400, map[string]string{"error": "전체 경로를 입력하세요 (예: D:\\TrafficAnalysis\\results)"})
+		writeJSON(w, 400, map[string]string{"error": "전체 경로를 입력하세요 (예: D:\\J-TrafficAnalysis\\results)"})
 		return
 	}
 	if err := a.store.reopen(dir); err != nil {
@@ -182,7 +217,7 @@ func pickFolder(start string) (string, error) {
 	case "windows":
 		ps := `Add-Type -AssemblyName System.Windows.Forms
 $f = New-Object System.Windows.Forms.FolderBrowserDialog
-$f.Description = 'TrafficAnalysis 테스트 이력을 저장할 폴더를 선택하세요'
+$f.Description = 'J-TrafficAnalysis 테스트 이력을 저장할 폴더를 선택하세요'
 $f.ShowNewFolderButton = $true
 $f.SelectedPath = $env:TT_START
 $o = New-Object System.Windows.Forms.Form -Property @{TopMost = $true; ShowInTaskbar = $false}
@@ -193,7 +228,7 @@ if ($f.ShowDialog($o) -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::U
 		cmd = exec.Command("osascript",
 			"-e", `set p to POSIX file (system attribute "TT_START")`,
 			"-e", `try`,
-			"-e", `POSIX path of (choose folder with prompt "TrafficAnalysis 테스트 이력을 저장할 폴더를 선택하세요" default location p)`,
+			"-e", `POSIX path of (choose folder with prompt "J-TrafficAnalysis 테스트 이력을 저장할 폴더를 선택하세요" default location p)`,
 			"-e", `on error number -128`,
 			"-e", `""`,
 			"-e", `end try`)
