@@ -37,6 +37,9 @@ type TestParams struct {
 	// Criteria travel with the test so the server side can show the same
 	// pass/fail limits. Optional.
 	Criteria *Criteria `json:"criteria,omitempty"`
+	// Group ties the tests of one TCP+UDP preset run together so their
+	// results can be shown in one report. Optional.
+	Group string `json:"group,omitempty"`
 }
 
 // Normalize fills defaults and validates the parameters.

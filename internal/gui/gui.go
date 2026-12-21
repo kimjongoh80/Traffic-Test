@@ -601,10 +601,28 @@ func (a *App) handleExport(w http.ResponseWriter, r *http.Request, id, kind stri
 	switch kind {
 	case "report":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if dl {
-			w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="ttest-report-%s.html"`, id))
+		// ?combined=1: one report for all tests of the same TCP+UDP run.
+		var group []*Record
+		if r.URL.Query().Get("combined") == "1" && rec.Result != nil {
+			group = a.store.group(rec.Result.Params.Group, rec.Role)
 		}
-		if err := report.HTML(w, a.reportInput(rec)); err != nil {
+		name := "ttest-report-" + id
+		if len(group) > 1 {
+			name = "ttest-report-tcp-udp-" + group[0].ID
+		}
+		if dl {
+			w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.html"`, name))
+		}
+		if len(group) > 1 {
+			ins := make([]report.Input, len(group))
+			for i, g := range group {
+				ins[i] = a.reportInput(g)
+			}
+			err = report.Combined(w, ins)
+		} else {
+			err = report.HTML(w, a.reportInput(rec))
+		}
+		if err != nil {
 			http.Error(w, err.Error(), 500)
 		}
 	case "csv":

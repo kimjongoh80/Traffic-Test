@@ -45,6 +45,7 @@ var tmpl = template.Must(template.New("report").Funcs(template.FuncMap{
 	"n":     func(v int) string { return groupInt(int64(v)) },
 	"check": func(n string) string { return checkNames[n] },
 	"upper": strings.ToUpper,
+	"f0":    func(v float64) string { return trim(fmt.Sprintf("%.1f", v)) },
 }).Parse(tmplText))
 
 var checkNames = map[string]string{"bandwidth": "평균 대역폭", "loss": "패킷 손실률", "rtt": "평균 RTT", "jitter": "지터",
@@ -115,6 +116,11 @@ type streamRow struct {
 
 type view struct {
 	In        Input
+	DocID     string
+	Version   string
+	Guide     *guideView
+	Setting   string // short test settings (combined report)
+	Key       string // key results (combined report)
 	R         *engine.Result
 	S         engine.Summary
 	UDP       bool
@@ -135,14 +141,98 @@ type view struct {
 // HTML writes a self-contained report page. Use the browser's print dialog
 // ("Save as PDF") to produce a PDF.
 func HTML(w io.Writer, in Input) error {
+	v, err := buildView(in)
+	if err != nil {
+		return err
+	}
+	return tmpl.Execute(w, v)
+}
+
+// Combined writes one report for the tests of a TCP+UDP preset run: an
+// overall verdict (every part must pass), the normal-range guide once, then
+// each test in full.
+func Combined(w io.Writer, ins []Input) error {
+	if len(ins) == 0 {
+		return fmt.Errorf("no results")
+	}
+	cv := combinedView{Title: "트래픽 스트레스 테스트 통합 보고서", Pass: true,
+		Generated: time.Now().Format("2006-01-02 15:04:05")}
+	var protos []string
+	for _, in := range ins {
+		v, err := buildView(in)
+		if err != nil {
+			return err
+		}
+		v.Guide = nil
+		cv.Parts = append(cv.Parts, v)
+		protos = append(protos, strings.ToUpper(v.R.Params.Protocol))
+		if !in.Verdict.Evaluated || !in.Verdict.Pass {
+			cv.Pass = false
+		}
+	}
+	first := cv.Parts[0]
+	cv.DocID = first.In.ID
+	cv.Version = first.Version
+	cv.Started = first.Started
+	cv.Sender, cv.Receiver = first.Sender, first.Receiver
+	cv.Protocols = strings.Join(protos, " + ")
+	cv.Title += " (" + cv.Protocols + ")"
+	cv.Guide = newGuide(first.In.Criteria)
+	return tmpl.ExecuteTemplate(w, "combined", cv)
+}
+
+type combinedView struct {
+	Title, DocID, Version, Generated, Started string
+	Sender, Receiver, Protocols               string
+	Pass                                      bool
+	Parts                                     []view
+	Guide                                     *guideView
+}
+
+type guideRow struct{ Speed, Expected, Normal, Fail, UDP string }
+
+type guideView struct {
+	BG   float64
+	R    engine.LiveNetRange
+	Rows []guideRow
+}
+
+func newGuide(c engine.Criteria) *guideView {
+	bg := c.Background()
+	g := &guideView{BG: bg, R: engine.LiveNet(bg)}
+	at := func(line, pct float64) string { return speedVal(line * pct / 100) }
+	for _, sp := range []struct {
+		name string
+		line float64
+	}{{"100M", 100e6}, {"1G", 1e9}, {"10G", 10e9}, {"25G", 25e9}} {
+		udp := at(sp.line, g.R.UDPRate)
+		if sp.line >= 25e9 {
+			udp += " (점보 패킷)"
+		}
+		g.Rows = append(g.Rows, guideRow{Speed: sp.name,
+			Expected: at(sp.line, g.R.TCPLow) + "~" + at(sp.line, g.R.TCPHigh),
+			Normal:   at(sp.line, g.R.TCPLow), Fail: at(sp.line, g.R.TCPFail), UDP: udp})
+	}
+	return g
+}
+
+// speedVal formats a rate as Mbps below 1 Gbps and Gbps above.
+func speedVal(bps float64) string {
+	if bps >= 1e9 {
+		return trim(fmt.Sprintf("%.2f", bps/1e9)) + " Gbps"
+	}
+	return trim(fmt.Sprintf("%.1f", bps/1e6)) + " Mbps"
+}
+
+func buildView(in Input) (view, error) {
 	r := in.Result
 	if r == nil {
-		return fmt.Errorf("no result")
+		return view{}, fmt.Errorf("no result")
 	}
 	s := r.Summary
 	p := r.Params
 	udp := p.Protocol == "udp"
-	v := view{In: in, R: r, S: s, UDP: udp,
+	v := view{In: in, R: r, S: s, UDP: udp, DocID: in.ID, Version: in.Version,
 		Title:     "트래픽 스트레스 테스트 보고서",
 		Generated: time.Now().Format("2006-01-02 15:04:05"),
 		Started:   r.StartedAt.Local().Format("2006-01-02 15:04:05"),
@@ -208,7 +298,17 @@ func HTML(w io.Writer, in Input) error {
 	}
 	v.Charts = buildCharts(r, in.Criteria)
 	v.Streams = buildStreams(r)
-	return tmpl.Execute(w, v)
+	if !v.Ping {
+		v.Guide = newGuide(in.Criteria)
+	}
+	v.Setting = fmt.Sprintf("스트림 %d · %g초 · 목표 %s", p.Streams, p.DurationSec, target)
+	v.Key = "평균 " + engine.FormatBits(s.BitsPerSec)
+	if udp {
+		v.Key += fmt.Sprintf(" · 손실 %s · 지터 %.3f ms", fmtPct(s.LossPct), s.JitterMs)
+	} else if s.RetransKnown {
+		v.Key += " · 재전송 " + fmtPct(s.RetransPct)
+	}
+	return v, nil
 }
 
 // pingView replaces the two-PC wording with Ping-mode information.

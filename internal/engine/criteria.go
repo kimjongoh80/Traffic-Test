@@ -1,6 +1,9 @@
 package engine
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // Criteria are optional pass/fail limits. Zero values are not evaluated.
 type Criteria struct {
@@ -10,8 +13,44 @@ type Criteria struct {
 	MaxJitterMs   float64 `json:"max_jitter_ms,omitempty"`    // UDP jitter (or RTT jitter for TCP) must be <= this
 	MaxRetransPct float64 `json:"max_retrans_pct,omitempty"`  // TCP: retransmitted share of sent bytes must be <= this
 	MinTargetPct  float64 `json:"min_target_pct,omitempty"`   // UDP: received bandwidth must be >= this % of the target
+	// BackgroundPct is the share of the link other users are assumed to take
+	// (live internal network). It is not checked; reports use it to show the
+	// normal range. Nil means the default, DefaultBackgroundPct.
+	BackgroundPct *float64 `json:"background_pct,omitempty"`
 	// CheckLoss enables the loss check even when MaxLossPct is 0 (zero loss required).
 	CheckLoss bool `json:"check_loss,omitempty"`
+}
+
+// DefaultBackgroundPct is the assumed share of the link used by other users.
+const DefaultBackgroundPct = 10.0
+
+// Background returns the assumed other-user share in percent, 0..60.
+func (c Criteria) Background() float64 {
+	if c.BackgroundPct == nil {
+		return DefaultBackgroundPct
+	}
+	return math.Max(0, math.Min(60, *c.BackgroundPct))
+}
+
+// LiveNetRange is the normal range on a live internal network where other
+// users take bg percent of the link. All values are percent of line rate.
+// TCP goodput tops out near 94% of line rate; PC background traffic and
+// measurement spread take another 1-3%.
+type LiveNetRange struct {
+	TCPLow, TCPHigh float64 // expected TCP range; TCPLow and above is normal
+	TCPFail         float64 // TCP below this fails the presets
+	UDPRate         float64 // UDP presets send at this rate
+}
+
+// LiveNet returns the normal range for an other-user share of bg percent.
+// The browser UI (app.js liveNet) uses the same formula.
+func LiveNet(bg float64) LiveNetRange {
+	return LiveNetRange{
+		TCPLow:  math.Max(10, 91-bg),
+		TCPHigh: math.Max(12, 93-bg),
+		TCPFail: math.Max(10, 85-bg),
+		UDPRate: math.Max(10, math.Min(85, 90-bg)),
+	}
 }
 
 // Check is the outcome of one criterion.
