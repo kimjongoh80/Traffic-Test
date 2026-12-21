@@ -115,6 +115,14 @@ select { width: auto; }
   border-radius: 999px; padding: 4px 10px; font: inherit; font-size: calc(15px * var(--fs)); cursor: pointer;
 }
 .chip:hover { border-color: var(--accent); color: var(--accent); }
+.chip-select { appearance: none; -webkit-appearance: none; padding-right: 10px; field-sizing: content; }
+.chip-select.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.chip-select option { color: var(--text); background: var(--panel, #fff); font-weight: 400; }
+.bg-hint { display: block; margin: 4px 0 0; }
+.seq-note { margin-top: 8px; padding: 6px 10px; border-radius: 8px; font-size: calc(14px * var(--fs));
+  background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); }
+.seq-note span.cur { color: var(--accent); font-weight: 700; }
+.seq-note .link { border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; margin-left: 6px; padding: 0; }
 
 details.criteria { border: 1px dashed var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 14px; }
 details.criteria summary { cursor: pointer; font-size: calc(16px * var(--fs)); font-weight: 600; margin-bottom: 4px; }

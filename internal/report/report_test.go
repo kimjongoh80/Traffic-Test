@@ -53,3 +53,32 @@ func TestCSV(t *testing.T) {
 		t.Errorf("got %d lines", len(lines))
 	}
 }
+
+func TestCombinedAndGuide(t *testing.T) {
+	u := sample()
+	u.Params.Bandwidth = 80e6
+	u.Summary.LossPct = 4.76
+	tc := sample()
+	tc.Params.Protocol = "tcp"
+	bg := 20.0
+	cu := engine.Criteria{MaxLossPct: 1, CheckLoss: true, BackgroundPct: &bg}
+	ct := engine.Criteria{MinBitsPerSec: 1, BackgroundPct: &bg}
+	var b bytes.Buffer
+	err := Combined(&b, []Input{
+		{ID: "t", Result: tc, Criteria: ct, Verdict: engine.Evaluate(tc, ct)},
+		{ID: "u", Result: u, Criteria: cu, Verdict: engine.Evaluate(u, cu)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	// UDP loss 4.76% fails, so the combined verdict fails.
+	for _, want := range []string{"통합 보고서", "verdict fail", "1. TCP 결과", "2. UDP 결과", "다른 사용자 사용량 20%", "65 Mbps 미만", "70 Mbps"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("combined report missing %q", want)
+		}
+	}
+	if n := strings.Count(out, "<h2>정상 판단 기준"); n != 1 {
+		t.Errorf("guide shown %d times, want once", n)
+	}
+}

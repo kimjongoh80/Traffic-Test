@@ -37,6 +37,9 @@ type TestParams struct {
 	// Criteria travel with the test so the server side can show the same
 	// pass/fail limits. Optional.
 	Criteria *Criteria `json:"criteria,omitempty"`
+	// Group ties the tests of one TCP+UDP preset run together so their
+	// results can be shown in one report. Optional.
+	Group string `json:"group,omitempty"`
 }
 
 // Normalize fills defaults and validates the parameters.
@@ -114,6 +117,12 @@ type StreamTotals struct {
 	Stream  int    `json:"stream"`
 	Bytes   uint64 `json:"bytes"`
 	Packets uint64 `json:"packets"`
+	// TCP sender only: the operating system's retransmit counters. Missing
+	// (RetransKnown false) when the OS does not expose them or the peer runs
+	// an older version.
+	RetransBytes uint64 `json:"retrans_bytes,omitempty"`
+	OSSentBytes  uint64 `json:"os_sent_bytes,omitempty"`
+	RetransKnown bool   `json:"retrans_known,omitempty"`
 }
 
 type ctrlConn struct {

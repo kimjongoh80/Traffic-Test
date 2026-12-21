@@ -183,3 +183,28 @@ func TestServerHooks(t *testing.T) {
 		t.Errorf("server saw %d intervals", ivs)
 	}
 }
+
+func TestEvaluateRetransAndTarget(t *testing.T) {
+	udp := &Result{Params: TestParams{Protocol: "udp", Bandwidth: 800e6}, Summary: Summary{BitsPerSec: 780e6}}
+	if v := Evaluate(udp, Criteria{MinTargetPct: 95}); !v.Pass || v.Checks[0].Name != "target" {
+		t.Fatalf("97.5%% of target should pass: %+v", v)
+	}
+	udp.Summary.BitsPerSec = 700e6
+	if v := Evaluate(udp, Criteria{MinTargetPct: 95}); v.Pass {
+		t.Fatalf("87.5%% of target should fail: %+v", v)
+	}
+
+	tcp := &Result{Params: TestParams{Protocol: "tcp"}, Summary: Summary{BitsPerSec: 900e6}}
+	v := Evaluate(tcp, Criteria{MinBitsPerSec: 750e6, MaxRetransPct: 2})
+	if !v.Pass || len(v.Checks) != 2 || !v.Checks[1].Skipped {
+		t.Fatalf("unknown retransmits must be skipped, not failed: %+v", v)
+	}
+	tcp.Summary.RetransKnown, tcp.Summary.RetransPct = true, 2.5
+	if v := Evaluate(tcp, Criteria{MaxRetransPct: 2}); v.Pass {
+		t.Fatalf("2.5%% retransmits should fail: %+v", v)
+	}
+	// The UDP target check does not apply to TCP, nor retransmits to UDP.
+	if v := Evaluate(tcp, Criteria{MinTargetPct: 95}); v.Evaluated {
+		t.Fatalf("target check ran on TCP: %+v", v)
+	}
+}

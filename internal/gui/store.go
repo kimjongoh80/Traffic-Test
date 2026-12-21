@@ -44,6 +44,7 @@ type RecordInfo struct {
 	Evaluated   bool      `json:"evaluated"`
 	Pass        bool      `json:"pass"`
 	Stopped     bool      `json:"stopped,omitempty"`
+	Group       string    `json:"group,omitempty"`
 }
 
 func (r *Record) info() RecordInfo {
@@ -51,7 +52,7 @@ func (r *Record) info() RecordInfo {
 		Evaluated: r.Verdict.Evaluated, Pass: r.Verdict.Pass}
 	if r.Result != nil {
 		p, s := r.Result.Params, r.Result.Summary
-		ri.Protocol, ri.Reverse, ri.Streams = p.Protocol, p.Reverse, p.Streams
+		ri.Protocol, ri.Reverse, ri.Streams, ri.Group = p.Protocol, p.Reverse, p.Streams, p.Group
 		ri.DurationSec, ri.BitsPerSec, ri.LossPct = s.DurationSec, s.BitsPerSec, s.LossPct
 		if s.Latency != nil {
 			ri.RTTMs = s.Latency.AvgMs
@@ -206,5 +207,24 @@ func (s *store) list() []RecordInfo {
 	}
 	s.mu.Unlock()
 	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	return out
+}
+
+// group returns the saved records of one TCP+UDP run seen from one side
+// (role), oldest first.
+func (s *store) group(group, role string) []*Record {
+	if group == "" {
+		return nil
+	}
+	var out []*Record
+	for _, ri := range s.list() {
+		if ri.Group != group || ri.Role != role {
+			continue
+		}
+		if rec, err := s.get(ri.ID); err == nil {
+			out = append(out, rec)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
 	return out
 }
