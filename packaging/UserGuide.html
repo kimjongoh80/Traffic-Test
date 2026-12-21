@@ -130,19 +130,30 @@
 </table>
 
 <h2 id="presets">6. 프리셋</h2>
+<p>프리셋의 합격 기준은 <b>운영 중인 내부망</b>을 기준으로 잡았습니다. 양쪽 PC는 인터넷만 연결된 대기 상태이고, 같은 구간을 다른 사용자가 5~10% 정도 쓰고 있다고 가정합니다. 이 환경에서 TCP는 보통 회선 속도의 80~89%가 나오므로, 약 75% 미만처럼 실제 문제로 볼 만한 경우에만 FAIL이 나옵니다. UDP는 다른 트래픽과 부딪히지 않도록 회선의 약 80%로 보냅니다.</p>
 <table>
   <tr><th>프리셋</th><th>내용</th><th>합격 기준</th></tr>
-  <tr><td>100M TCP 최대</td><td>TCP, 스트림 2, 최대 속도, 30초</td><td>평균 90 Mbps 이상</td></tr>
-  <tr><td>100M UDP 손실</td><td>UDP 95 Mbps, 1460바이트, 30초</td><td>손실 0.01% 이하, 지터 1 ms 이하</td></tr>
-  <tr><td>1G TCP 최대</td><td>TCP, 스트림 4, 최대 속도, 30초</td><td>평균 900 Mbps 이상</td></tr>
-  <tr><td>1G UDP 손실</td><td>UDP 950 Mbps, 30초</td><td>손실 0.01% 이하, 지터 1 ms 이하</td></tr>
-  <tr><td>10G TCP</td><td>TCP, 스트림 8, 최대 속도, 30초</td><td>평균 9 Gbps 이상</td></tr>
-  <tr><td>25G TCP</td><td>TCP, 스트림 8, 최대 속도, 30초</td><td>평균 23 Gbps 이상</td></tr>
-  <tr><td>25G UDP 점보</td><td>UDP 25 Gbps, 스트림 8, 패킷 8972, 30초</td><td>손실 0.1% 이하</td></tr>
-  <tr><td>지연 측정</td><td>UDP 10 Mbps(저부하), RTT 50 ms 간격, 60초</td><td>RTT 5 ms, 지터 1 ms 이하</td></tr>
-  <tr><td>장시간 안정성</td><td>TCP 800 Mbps, 스트림 4, 600초</td><td>평균 750 Mbps 이상</td></tr>
+  <tr><td>100M TCP 최대</td><td>TCP, 스트림 2, 최대 속도, 30초</td><td>평균 75 Mbps 이상</td></tr>
+  <tr><td>100M UDP 손실</td><td>UDP 80 Mbps, 1460바이트, 30초</td><td>손실 1% 이하, 지터 2 ms 이하</td></tr>
+  <tr><td>1G TCP 최대</td><td>TCP, 스트림 4, 최대 속도, 30초</td><td>평균 750 Mbps 이상</td></tr>
+  <tr><td>1G UDP 손실</td><td>UDP 800 Mbps, 30초</td><td>손실 1% 이하, 지터 2 ms 이하</td></tr>
+  <tr><td>10G TCP</td><td>TCP, 스트림 8, 최대 속도, 30초</td><td>평균 7.5 Gbps 이상</td></tr>
+  <tr><td>25G TCP</td><td>TCP, 스트림 8, 최대 속도, 30초</td><td>평균 18 Gbps 이상</td></tr>
+  <tr><td>25G UDP 점보</td><td>UDP 20 Gbps, 스트림 8, 패킷 8972, 30초</td><td>손실 1% 이하</td></tr>
+  <tr><td>지연 측정</td><td>UDP 10 Mbps(저부하), RTT 50 ms 간격, 60초</td><td>손실 1%, RTT 5 ms, 지터 2 ms 이하</td></tr>
+  <tr><td>장시간 안정성</td><td>TCP 800 Mbps, 스트림 4, 600초</td><td>평균 700 Mbps 이상</td></tr>
 </table>
-<p>프리셋을 누른 뒤 값을 바꿔도 됩니다. 마지막 설정은 자동으로 기억됩니다.</p>
+<h3>Ping 프리셋</h3>
+<p>스위치·라우터는 ping에 CPU로 응답하고 응답 속도를 제한하므로, 장비를 통과하는 트래픽보다 기준을 느슨하게 잡았습니다.</p>
+<table>
+  <tr><th>프리셋</th><th>내용</th><th>합격 기준</th></tr>
+  <tr><td>기본 (1초 간격)</td><td>1초 간격, 56바이트, 60초</td><td>손실 1%, RTT 10 ms, 지터 5 ms 이하</td></tr>
+  <tr><td>빠른 ping (10ms)</td><td>10 ms 간격, 56바이트, 60초</td><td>손실 2%, RTT 10 ms, 지터 5 ms 이하</td></tr>
+  <tr><td>대용량 1472B</td><td>100 ms 간격, 1472바이트, 60초</td><td>손실 1%, RTT 10 ms, 지터 5 ms 이하</td></tr>
+  <tr><td>부하 ping</td><td>동시 8개, 1 ms 간격, 1472바이트, 30초</td><td>손실 5%, RTT 20 ms 이하</td></tr>
+  <tr><td>장시간 (10분)</td><td>200 ms 간격, 56바이트, 600초</td><td>손실 1%, RTT 10 ms, 지터 5 ms 이하</td></tr>
+</table>
+<p>프리셋 버튼에 마우스를 올리면 합격 기준이 보입니다. 프리셋을 누른 뒤 값을 바꿔도 되고, 마지막 설정은 자동으로 기억됩니다. 다른 사용자 트래픽은 시간에 따라 달라지므로 30초 이상 3회 측정해 중간값으로 판단하고, FAIL이 나오면 사용량이 적은 시간대에 다시 측정해 비교하세요.</p>
 
 <h2 id="results">7. 결과 보기와 판정</h2>
 <table>

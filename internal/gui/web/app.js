@@ -41,25 +41,41 @@
   }
 
   // ---------- presets ----------
+  // Criteria are tuned for a live internal network: idle PCs on both ends and
+  // other users taking about 5-10% of the link. TCP normally lands at 80-89%
+  // of line rate there, so only results below ~75% fail. UDP presets send at
+  // ~80% of line rate so they do not collide with the other users' traffic.
   const PRESETS = [
-    { name: '100M TCP 최대', p: { proto: 'tcp', streams: 2, bw: '', duration: 30, length: '' }, c: { bw: 90 } },
-    { name: '100M UDP 손실', p: { proto: 'udp', streams: 1, bw: 95, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 0.01, jit: 1 } },
-    { name: '1G TCP 최대', p: { proto: 'tcp', streams: 4, bw: '', duration: 30, length: '' }, c: { bw: 900 } },
-    { name: '1G UDP 손실', p: { proto: 'udp', streams: 1, bw: 950, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 0.01, jit: 1 } },
-    { name: '10G TCP', p: { proto: 'tcp', streams: 8, bw: '', duration: 30, length: '' }, c: { bw: 9000 } },
-    { name: '25G TCP', p: { proto: 'tcp', streams: 8, bw: '', duration: 30, length: '' }, c: { bw: 23000 } },
-    { name: '25G UDP 점보', p: { proto: 'udp', streams: 8, bw: 25, unit: '1e9', duration: 30, length: 8972 }, c: { loss: 0.1 } },
-    { name: '지연 측정', p: { proto: 'udp', streams: 1, bw: 10, unit: '1e6', duration: 60, length: 1460, latency: 50 }, c: { rtt: 5, jit: 1 } },
-    { name: '장시간 안정성', p: { proto: 'tcp', streams: 4, bw: 800, unit: '1e6', duration: 600, length: '' }, c: { bw: 750 } },
+    { name: '100M TCP 최대', p: { proto: 'tcp', streams: 2, bw: '', duration: 30, length: '' }, c: { bw: 75 } },
+    { name: '100M UDP 손실', p: { proto: 'udp', streams: 1, bw: 80, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 1, jit: 2 } },
+    { name: '1G TCP 최대', p: { proto: 'tcp', streams: 4, bw: '', duration: 30, length: '' }, c: { bw: 750 } },
+    { name: '1G UDP 손실', p: { proto: 'udp', streams: 1, bw: 800, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 1, jit: 2 } },
+    { name: '10G TCP', p: { proto: 'tcp', streams: 8, bw: '', duration: 30, length: '' }, c: { bw: 7500 } },
+    { name: '25G TCP', p: { proto: 'tcp', streams: 8, bw: '', duration: 30, length: '' }, c: { bw: 18000 } },
+    { name: '25G UDP 점보', p: { proto: 'udp', streams: 8, bw: 20, unit: '1e9', duration: 30, length: 8972 }, c: { loss: 1 } },
+    { name: '지연 측정', p: { proto: 'udp', streams: 1, bw: 10, unit: '1e6', duration: 60, length: 1460, latency: 50 }, c: { loss: 1, rtt: 5, jit: 2 } },
+    { name: '장시간 안정성', p: { proto: 'tcp', streams: 4, bw: 800, unit: '1e6', duration: 600, length: '' }, c: { bw: 700 } },
   ];
 
+  // Switches and routers answer ping from their CPU and rate-limit it, so the
+  // ping limits are looser than the limits for traffic through the network.
   const PING_PRESETS = [
-    { name: '기본 (1초 간격)', p: { streams: 1, every: 1000, size: 56, duration: 60 } },
-    { name: '빠른 ping (10ms)', p: { streams: 1, every: 10, size: 56, duration: 60 } },
-    { name: '대용량 1472B', p: { streams: 1, every: 100, size: 1472, duration: 60 } },
-    { name: '부하 ping', p: { streams: 8, every: 1, size: 1472, duration: 30 } },
-    { name: '장시간 (10분)', p: { streams: 1, every: 200, size: 56, duration: 600 } },
+    { name: '기본 (1초 간격)', p: { streams: 1, every: 1000, size: 56, duration: 60 }, c: { loss: 1, rtt: 10, jit: 5 } },
+    { name: '빠른 ping (10ms)', p: { streams: 1, every: 10, size: 56, duration: 60 }, c: { loss: 2, rtt: 10, jit: 5 } },
+    { name: '대용량 1472B', p: { streams: 1, every: 100, size: 1472, duration: 60 }, c: { loss: 1, rtt: 10, jit: 5 } },
+    { name: '부하 ping', p: { streams: 8, every: 1, size: 1472, duration: 30 }, c: { loss: 5, rtt: 20 } },
+    { name: '장시간 (10분)', p: { streams: 1, every: 200, size: 56, duration: 600 }, c: { loss: 1, rtt: 10, jit: 5 } },
   ];
+
+  // Tooltip text for a preset chip: what the preset passes on.
+  function criteriaText(c) {
+    const t = [];
+    if (c.bw) t.push(`대역폭 ${c.bw >= 1000 ? (c.bw / 1000) + ' Gbps' : c.bw + ' Mbps'} 이상`);
+    if (c.loss != null) t.push(`손실 ${c.loss}% 이하`);
+    if (c.rtt) t.push(`RTT ${c.rtt} ms 이하`);
+    if (c.jit) t.push(`지터 ${c.jit} ms 이하`);
+    return t.length ? '합격 기준 (운영 내부망): ' + t.join(', ') : '';
+  }
 
   // ---------- form ----------
   const seg = (id, v) => {
@@ -143,16 +159,19 @@
   }
   PRESETS.forEach(pr => {
     const b = document.createElement('button');
-    b.className = 'chip'; b.textContent = pr.name;
+    b.className = 'chip'; b.textContent = pr.name; b.title = criteriaText(pr.c || {});
     b.onclick = () => applyPreset(pr);
     $('presets').appendChild(b);
   });
   PING_PRESETS.forEach(pr => {
     const b = document.createElement('button');
-    b.className = 'chip'; b.textContent = pr.name;
+    b.className = 'chip'; b.textContent = pr.name; b.title = criteriaText(pr.c || {});
     b.onclick = () => {
+      const c = pr.c || {};
       $('pStreams').value = pr.p.streams; $('pEvery').value = pr.p.every;
       $('pSize').value = pr.p.size; $('pDuration').value = pr.p.duration;
+      $('pcLoss').value = c.loss ?? ''; $('pcRtt').value = c.rtt ?? ''; $('pcJit').value = c.jit ?? '';
+      if (Object.keys(c).length) $('pCriteriaBox').open = true;
       saveForm();
       toast(`프리셋 적용: ${pr.name}`, 1800);
     };
