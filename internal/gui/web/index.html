@@ -98,6 +98,7 @@
       <div class="field">
         <span>프리셋</span>
         <div class="chips" id="presets"></div>
+        <div class="seq-note" id="seqNote" hidden></div>
       </div>
 
       <div class="field">
@@ -133,6 +134,8 @@
           <label class="field"><span>최대 손실 (%)</span><input id="cLoss" type="number" min="0" step="any"></label>
           <label class="field"><span>최대 RTT (ms)</span><input id="cRtt" type="number" min="0" step="any"></label>
           <label class="field"><span>최대 지터 (ms)</span><input id="cJit" type="number" min="0" step="any"></label>
+          <label class="field" title="TCP: 송신 PC가 다시 보낸 데이터의 비율. Windows 10 1703 이전 등 OS가 값을 주지 않으면 판정에서 제외됩니다."><span>최대 TCP 재전송 (%)</span><input id="cRetrans" type="number" min="0" step="any"></label>
+          <label class="field" title="UDP: 실제로 받은 대역폭이 목표 대역폭의 몇 % 이상이어야 하는지"><span>UDP 최소 수신율 (%)</span><input id="cTarget" type="number" min="0" max="100" step="any"></label>
         </div>
       </details>
 

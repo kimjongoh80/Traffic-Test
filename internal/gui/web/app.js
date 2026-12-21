@@ -45,17 +45,31 @@
   // other users taking about 5-10% of the link. TCP normally lands at 80-89%
   // of line rate there, so only results below ~75% fail. UDP presets send at
   // ~80% of line rate so they do not collide with the other users' traffic.
-  const PRESETS = [
-    { name: '100M TCP 최대', p: { proto: 'tcp', streams: 2, bw: '', duration: 30, length: '' }, c: { bw: 75 } },
-    { name: '100M UDP 손실', p: { proto: 'udp', streams: 1, bw: 80, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 1, jit: 2 } },
-    { name: '1G TCP 최대', p: { proto: 'tcp', streams: 4, bw: '', duration: 30, length: '' }, c: { bw: 750 } },
-    { name: '1G UDP 손실', p: { proto: 'udp', streams: 1, bw: 800, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 1, jit: 2 } },
-    { name: '10G TCP', p: { proto: 'tcp', streams: 8, bw: '', duration: 30, length: '' }, c: { bw: 7500 } },
-    { name: '25G TCP', p: { proto: 'tcp', streams: 8, bw: '', duration: 30, length: '' }, c: { bw: 18000 } },
-    { name: '25G UDP 점보', p: { proto: 'udp', streams: 8, bw: 20, unit: '1e9', duration: 30, length: 8972 }, c: { loss: 1 } },
-    { name: '지연 측정', p: { proto: 'udp', streams: 1, bw: 10, unit: '1e6', duration: 60, length: 1460, latency: 50 }, c: { loss: 1, rtt: 5, jit: 2 } },
-    { name: '장시간 안정성', p: { proto: 'tcp', streams: 4, bw: 800, unit: '1e6', duration: 600, length: '' }, c: { bw: 700 } },
+  // Each speed has TCP, UDP and TCP+UDP (TCP, then UDP, judged together).
+  const SPEED_PRESETS = [
+    { speed: '100M',
+      tcp: { p: { proto: 'tcp', streams: 2, bw: '', duration: 30, length: '' }, c: { bw: 75, retrans: 2 } },
+      udp: { p: { proto: 'udp', streams: 1, bw: 80, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 1, jit: 2, target: 95 } } },
+    { speed: '1G',
+      tcp: { p: { proto: 'tcp', streams: 4, bw: '', duration: 30, length: '' }, c: { bw: 750, retrans: 2 } },
+      udp: { p: { proto: 'udp', streams: 1, bw: 800, unit: '1e6', duration: 30, length: 1460 }, c: { loss: 1, jit: 2, target: 95 } } },
+    { speed: '10G',
+      tcp: { p: { proto: 'tcp', streams: 8, bw: '', duration: 30, length: '' }, c: { bw: 7500, retrans: 3 } },
+      udp: { p: { proto: 'udp', streams: 8, bw: 8, unit: '1e9', duration: 30, length: 1460 }, c: { loss: 1, jit: 2, target: 90 } } },
+    { speed: '25G',
+      tcp: { p: { proto: 'tcp', streams: 8, bw: '', duration: 30, length: '' }, c: { bw: 18000, retrans: 3 } },
+      udp: { p: { proto: 'udp', streams: 8, bw: 20, unit: '1e9', duration: 30, length: 8972 }, c: { loss: 1, target: 90 } } },
   ];
+  const PRESETS = [];
+  SPEED_PRESETS.forEach(sp => {
+    PRESETS.push({ name: `${sp.speed} TCP`, speed: sp.speed, ...sp.tcp });
+    PRESETS.push({ name: `${sp.speed} UDP`, speed: sp.speed, ...sp.udp });
+    PRESETS.push({ name: `${sp.speed} TCP+UDP`, speed: sp.speed, seq: [{ name: `${sp.speed} TCP`, ...sp.tcp }, { name: `${sp.speed} UDP`, ...sp.udp }] });
+  });
+  PRESETS.push(
+    { name: '지연 측정', p: { proto: 'udp', streams: 1, bw: 10, unit: '1e6', duration: 60, length: 1460, latency: 50 }, c: { loss: 1, rtt: 5, jit: 2, target: 95 } },
+    { name: '장시간 안정성', p: { proto: 'tcp', streams: 4, bw: 800, unit: '1e6', duration: 600, length: '' }, c: { bw: 700, retrans: 1 } },
+  );
 
   // Switches and routers answer ping from their CPU and rate-limit it, so the
   // ping limits are looser than the limits for traffic through the network.
@@ -74,6 +88,8 @@
     if (c.loss != null) t.push(`손실 ${c.loss}% 이하`);
     if (c.rtt) t.push(`RTT ${c.rtt} ms 이하`);
     if (c.jit) t.push(`지터 ${c.jit} ms 이하`);
+    if (c.retrans) t.push(`TCP 재전송 ${c.retrans}% 이하`);
+    if (c.target) t.push(`수신 대역폭 목표의 ${c.target}% 이상`);
     return t.length ? '합격 기준 (운영 내부망): ' + t.join(', ') : '';
   }
 
@@ -126,7 +142,7 @@
     $('length').placeholder = udp ? '1460' : '128K';
   }
 
-  const formFields = ['srvPort', 'host', 'port', 'duration', 'streams', 'bw', 'bwUnit', 'length', 'latency', 'cBw', 'cLoss', 'cRtt', 'cJit',
+  const formFields = ['srvPort', 'host', 'port', 'duration', 'streams', 'bw', 'bwUnit', 'length', 'latency', 'cBw', 'cLoss', 'cRtt', 'cJit', 'cRetrans', 'cTarget',
     'pHost', 'pDuration', 'pStreams', 'pEvery', 'pSize', 'pcLoss', 'pcRtt', 'pcJit'];
   function saveForm() {
     const f = { proto: seg('proto'), mode: seg('mode') };
@@ -142,8 +158,22 @@
     else if (f.dir) seg('mode', f.dir === 'down' ? 'client' : 'server');
   }
   formFields.forEach(k => $(k).addEventListener('change', saveForm));
+  $('duration').addEventListener('input', () => { if (seqRun) setSeq(seqRun); });
 
-  function applyPreset(pr) {
+  // TCP+UDP: the TCP part runs first, then the UDP part starts by itself.
+  // seqRun holds the plan while it is armed or running.
+  let seqRun = null;
+  function setSeq(plan) {
+    seqRun = plan;
+    const el = $('seqNote');
+    el.hidden = !plan;
+    if (plan) el.innerHTML = `<b>${esc(plan.name)}</b> 연속 실행: ${plan.steps.map((st, i) =>
+      `<span class="${i === plan.idx && plan.running ? 'cur' : ''}">${i + 1}. ${esc(st.name.split(' ').pop())}</span>`).join(' → ')} (각 ${esc($('duration').value)}초)
+      <button class="link" id="seqCancel" title="연속 실행 취소">취소</button>`;
+    if (plan) $('seqCancel').onclick = () => { setSeq(null); toast('연속 실행을 취소했습니다. 지금 설정만 한 번 실행합니다.'); };
+  }
+
+  function fillForm(pr) {
     const p = pr.p, c = pr.c || {};
     seg('proto', p.proto);
     $('streams').value = p.streams;
@@ -153,14 +183,47 @@
     $('length').value = p.length;
     $('latency').value = p.latency || 100;
     $('cBw').value = c.bw ?? ''; $('cLoss').value = c.loss ?? ''; $('cRtt').value = c.rtt ?? ''; $('cJit').value = c.jit ?? '';
+    $('cRetrans').value = c.retrans ?? ''; $('cTarget').value = c.target ?? '';
     if (Object.keys(c).length) $('criteriaBox').open = true;
     updateFormHints(); saveForm();
-    toast(`프리셋 적용: ${pr.name}`, 1800);
   }
-  PRESETS.forEach(pr => {
+
+  function applyPreset(pr) {
+    if (view && view.live) { toast('테스트가 끝난 뒤 프리셋을 바꿀 수 있습니다.'); return false; }
+    if (pr.seq) {
+      fillForm(pr.seq[0]);
+      setSeq({ name: pr.name, steps: pr.seq, idx: 0, running: false, records: [] });
+    } else {
+      fillForm(pr);
+      setSeq(null);
+    }
+    toast(`프리셋 적용: ${pr.name}`, 1800);
+    return true;
+  }
+
+  const presetTip = pr => pr.seq
+    ? `TCP 다음에 UDP를 이어서 실행하고 둘 다 PASS여야 종합 PASS\nTCP ${criteriaText(pr.seq[0].c)}\nUDP ${criteriaText(pr.seq[1].c)}`
+    : criteriaText(pr.c || {});
+  const presetSelects = [];
+  SPEED_PRESETS.forEach(sp => {
+    const sel = document.createElement('select');
+    sel.className = 'chip chip-select';
+    sel.innerHTML = `<option value="" selected>${sp.speed} ▾</option>` +
+      PRESETS.filter(pr => pr.speed === sp.speed).map(pr => `<option value="${esc(pr.name)}" title="${esc(presetTip(pr))}">${esc(pr.name)}</option>`).join('');
+    sel.title = `${sp.speed} 프리셋: TCP, UDP, TCP+UDP 중에서 고르세요`;
+    sel.onchange = () => {
+      const pr = PRESETS.find(x => x.name === sel.value);
+      presetSelects.forEach(o => { if (o !== sel) { o.value = ''; o.classList.remove('on'); } });
+      if (!pr || !applyPreset(pr)) { sel.value = ''; sel.classList.remove('on'); return; }
+      sel.classList.add('on'); sel.title = presetTip(pr);
+    };
+    presetSelects.push(sel);
+    $('presets').appendChild(sel);
+  });
+  PRESETS.filter(pr => !pr.speed).forEach(pr => {
     const b = document.createElement('button');
     b.className = 'chip'; b.textContent = pr.name; b.title = criteriaText(pr.c || {});
-    b.onclick = () => applyPreset(pr);
+    b.onclick = () => { if (applyPreset(pr)) presetSelects.forEach(o => { o.value = ''; o.classList.remove('on'); }); };
     $('presets').appendChild(b);
   });
   PING_PRESETS.forEach(pr => {
@@ -217,6 +280,8 @@
       check_loss: $('cLoss').value.trim() !== '',
       max_rtt_ms: num('cRtt'),
       max_jitter_ms: num('cJit'),
+      max_retrans_pct: num('cRetrans'),
+      min_target_pct: num('cTarget'),
     };
     return { host: $('host').value.trim(), port: Math.round(num('port')) || 5210, params, criteria };
   }
@@ -515,7 +580,8 @@
     ? `Ping (이 PC 단독) · 동시 ${p.streams} · 간격 ${p.latency_ms} ms · ${fmtInt(p.length)} 바이트 · ${p.duration_sec}초`
     : `${p.protocol.toUpperCase()} · ${dirLabel(p, role)} · 스트림 ${p.streams} · ${p.duration_sec}초` + (p.bandwidth ? ` · 목표 ${fmtBits(p.bandwidth)}` : '');
 
-  const CHECK_NAMES = { bandwidth: '평균 대역폭', loss: '패킷 손실률', rtt: '평균 RTT', jitter: '지터' };
+  const CHECK_NAMES = { bandwidth: '평균 대역폭', loss: '패킷 손실률', rtt: '평균 RTT', jitter: '지터', retrans: 'TCP 재전송률', target: '목표 대비 수신 대역폭' };
+  const checkTag = c => c.skipped ? '<span class="tag none">측정 불가</span>' : `<span class="tag ${c.pass ? 'pass' : 'fail'}">${c.pass ? 'PASS' : 'FAIL'}</span>`;
 
   function finishView(rec) {
     view.record = rec; view.live = false;
@@ -526,7 +592,7 @@
     $('stateSub').textContent = `${rec.target} · ${describe(r.params, rec.role)} · ${fmtTime(rec.created_at)}`;
     const v = rec.verdict, vd = $('verdict');
     vd.hidden = false;
-    vd.className = 'verdict ' + (!v.evaluated ? 'none' : v.pass ? 'pass' : 'fail');
+    vd.className = 'verdict ' + (!v.evaluated ? 'none' : v.pass ? 'pass' : 'fail'); vd.title = '';
     vd.textContent = !v.evaluated ? '판정 기준 없음' : v.pass ? 'PASS' : 'FAIL';
 
     const L0 = s.latency;
@@ -544,6 +610,9 @@
       ['수신량 (송신량)', `${fmtBytes(s.bytes)} (${fmtBytes(s.sent_bytes)})`],
       ['측정 시간', s.duration_sec.toFixed(2) + ' 초'],
     ];
+    if (r.params.protocol === 'tcp') items.push(['TCP 재전송', s.retrans_known
+      ? `${fmtPct(s.retrans_pct || 0)} (${fmtBytes(s.retrans_bytes || 0)})` : '측정 불가']);
+    if (udp && r.params.bandwidth) items.push(['목표 대비 수신', `${(s.bits_per_sec * 100 / r.params.bandwidth).toFixed(1)}% (목표 ${fmtBits(r.params.bandwidth)})`]);
     if (udp) items.push(
       ['패킷 손실', `${fmtPct(s.loss_pct || 0)} (${fmtInt(s.lost || 0)}/${fmtInt(s.packets_sent || 0)})`],
       ['UDP 지터', fmtMs(s.jitter_ms || 0, 3)],
@@ -561,7 +630,7 @@
       ? (r.params.reverse ? `${r.server_host} → ${r.client_host}` : `${r.client_host} → ${r.server_host}`) : '';
     $('checks').innerHTML = v.evaluated
       ? `<table><thead><tr><th>판정 항목</th><th>기준</th><th>측정값</th><th>결과</th></tr></thead><tbody>${v.checks.map(c =>
-        `<tr><td>${CHECK_NAMES[c.name] || c.name}</td><td>${esc(c.limit)}</td><td>${esc(c.measured)}</td><td><span class="tag ${c.pass ? 'pass' : 'fail'}">${c.pass ? 'PASS' : 'FAIL'}</span></td></tr>`).join('')}</tbody></table>`
+        `<tr><td>${CHECK_NAMES[c.name] || c.name}</td><td>${esc(c.limit)}</td><td>${esc(c.measured)}</td><td>${checkTag(c)}</td></tr>`).join('')}</tbody></table>`
       : '';
     $('dlJson').onclick = () => { location.href = `/api/results/${rec.id}?download=1`; };
     $('dlCsv').onclick = () => { location.href = `/api/results/${rec.id}/csv`; };
@@ -618,13 +687,67 @@
     try {
       const lt = await api('/api/test/start', req);
       if (!view || view.id !== lt.id) beginLive(lt);
+      return lt;
     } catch (e) {
       $('formErr').textContent = e.message;
+      return null;
     } finally {
       $(btnId).disabled = false;
     }
   }
-  $('startBtn').onclick = () => startOrStop('startBtn', readForm(), 'host', '상대 PC 주소를 입력하세요.');
+  async function runSeqStep() {
+    seqRun.running = true; setSeq(seqRun);
+    const plan = seqRun;
+    const lt = await startOrStop('startBtn', readForm(), 'host', '상대 PC 주소를 입력하세요.');
+    if (seqRun !== plan) return;
+    if (lt) plan.curId = lt.id; else setSeq(null);
+  }
+  $('startBtn').onclick = () => {
+    if (seqRun && !seqRun.running && !$('startBtn').dataset.running) {
+      if (!$('host').value.trim()) { $('formErr').textContent = '상대 PC 주소를 입력하세요.'; $('host').focus(); return; }
+      seqRun.idx = 0; seqRun.records = [];
+      runSeqStep();
+      return;
+    }
+    startOrStop('startBtn', readForm(), 'host', '상대 PC 주소를 입력하세요.');
+  };
+
+  // Called when a test of a running TCP+UDP plan ends: start the next part,
+  // or show the combined verdict after the last one.
+  function seqDone(rec) {
+    const plan = seqRun;
+    plan.records.push(rec);
+    if (rec.stopped) { setSeq(null); toast('테스트를 중지해서 연속 실행을 멈췄습니다.'); return; }
+    if (plan.idx + 1 < plan.steps.length) {
+      plan.idx++;
+      // The UDP part keeps the test time the user set for the TCP part.
+      const dur = $('duration').value;
+      fillForm(plan.steps[plan.idx]);
+      $('duration').value = dur; saveForm();
+      setSeq(plan);
+      $('stateSub').textContent += ` · 잠시 후 ${plan.steps[plan.idx].name} 시작`;
+      setTimeout(() => { if (seqRun === plan) runSeqStep(); }, 2000);
+      return;
+    }
+    const parts = plan.records.map(r => {
+      const v = r.verdict;
+      return { proto: r.result.params.protocol.toUpperCase(), ok: v.evaluated && v.pass, txt: !v.evaluated ? '판정 없음' : v.pass ? 'PASS' : 'FAIL' };
+    });
+    const ok = parts.every(x => x.ok);
+    const vd = $('verdict');
+    vd.hidden = false;
+    vd.className = 'verdict ' + (ok ? 'pass' : 'fail');
+    vd.textContent = (ok ? 'PASS' : 'FAIL');
+    vd.title = '종합 판정 (TCP와 UDP 모두 PASS여야 PASS)';
+    $('stateText').textContent = `${plan.name} 완료 · 종합 ${ok ? 'PASS' : 'FAIL'}`;
+    $('stateSub').textContent = parts.map(x => `${x.proto} ${x.txt}`).join(' · ') + ' — 아래는 마지막(UDP) 결과입니다. TCP 결과는 테스트 이력에서 열 수 있습니다.';
+    plan.running = false; plan.idx = 0; plan.records = [];
+    const dur = $('duration').value;
+    fillForm(plan.steps[0]);
+    $('duration').value = dur; saveForm();
+    setSeq(plan);
+    toast(`${plan.name} 종합 ${ok ? 'PASS' : 'FAIL'}`, 4000);
+  }
   $('pingBtn').onclick = () => startOrStop('pingBtn', readPingForm(), 'pHost', 'ping을 보낼 대상 주소를 입력하세요.');
 
   $('srvStartBtn').onclick = async () => {
@@ -817,10 +940,12 @@
       setRunning(false);
       setTimeout(() => renderServer(state.server || {}), 0);
       if (view && view.id === rec.id) finishView(rec);
+      if (seqRun && seqRun.running && seqRun.curId === rec.id) seqDone(rec);
       refreshHistory();
     });
     on('test_error', m => {
       setRunning(false);
+      if (seqRun && seqRun.running) setSeq(null);
       if (view && view.id === m.id) {
         view.live = false; stopLiveTimer();
         renderServer(state.server || {});

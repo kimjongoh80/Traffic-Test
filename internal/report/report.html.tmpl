@@ -44,6 +44,8 @@
   .chart .thl { fill: #dc2626; font-size: 11px; }
   .charts { display: grid; grid-template-columns: 1fr; gap: 10px; }
   .note { color: #667085; font-size: 11.5px; margin-top: 6px; }
+  ul.guide { margin: 6px 0 10px; padding-left: 18px; }
+  ul.guide li { margin: 4px 0; line-height: 1.55; }
   .small-table td, .small-table th { padding: 4px 7px; font-size: 11.5px; }
   footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid #e4e7ec; color: #98a2b3; font-size: 11px; display: flex; justify-content: space-between; }
   .warn { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 8px 12px; border-radius: 6px; margin-bottom: 14px; }
@@ -97,8 +99,31 @@
   <h2>판정 결과</h2>
   <table>
     <tr><th>항목</th><th>기준</th><th>측정값</th><th>결과</th></tr>
-    {{range .In.Verdict.Checks}}<tr><td>{{check .Name}}</td><td>{{.Limit}}</td><td>{{.Measured}}</td><td>{{if .Pass}}<span class="tag pass">PASS</span>{{else}}<span class="tag fail">FAIL</span>{{end}}</td></tr>{{end}}
+    {{range .In.Verdict.Checks}}<tr><td>{{check .Name}}</td><td>{{.Limit}}</td><td>{{.Measured}}</td><td>{{if .Skipped}}<span class="tag none">측정 불가</span>{{else if .Pass}}<span class="tag pass">PASS</span>{{else}}<span class="tag fail">FAIL</span>{{end}}</td></tr>{{end}}
   </table>
+  {{end}}
+
+  {{if not .Ping}}
+  <h2>정상 판단 기준 (운영 중인 내부망)</h2>
+  <p>TCP와 UDP는 동작 방식이 달라서 문제가 드러나는 지표가 다릅니다.</p>
+  <ul class="guide">
+    <li><b>TCP는 대역폭으로 판단합니다.</b> TCP는 패킷이 손실되면 스스로 재전송하므로 손실률은 0%로 보이고, 대신 혼잡 제어가 속도를 줄이면서 <b>대역폭이 떨어지는 형태</b>로 문제가 나타납니다. 대량 전송에서는 지터도 의미 있는 값이 나오지 않습니다. 보조 지표로 송신 PC가 다시 보낸 데이터 비율(<b>재전송률</b>)을 봅니다.</li>
+    <li><b>UDP는 손실률과 지터로 판단합니다.</b> UDP는 정해 둔 속도로 보내기만 하고 재전송하지 않아 대역폭은 사실상 설정값 그대로 나옵니다. 대신 그 속도를 회선이 <b>손실 없이, 흔들림 없이</b> 받아내는지가 품질을 보여 주며, 음성·영상 같은 실시간 트래픽이 민감하게 반응하는 지표입니다. 보조 지표로 실제 수신 대역폭이 목표의 몇 %인지 봅니다.</li>
+  </ul>
+  <p>아래 기준은 양쪽 PC가 인터넷만 연결된 대기 상태이고, 같은 구간을 다른 사용자가 대역폭의 5~10% 정도 쓰고 있는 환경을 가정합니다. 다른 사용자 사용량과 PC 백그라운드 통신, 측정 편차를 빼면 TCP는 <b>회선 속도의 약 80~89%</b>가 정상 범위입니다.</p>
+  <table>
+    <tr><th>구간</th><th>TCP 예상 범위</th><th>정상</th><th>점검 필요 (FAIL)</th><th>UDP 송신 속도 (프리셋)</th></tr>
+    <tr><td>100M</td><td>약 84~89 Mbps</td><td>80 Mbps 이상</td><td>75 Mbps 미만</td><td>80 Mbps</td></tr>
+    <tr><td>1G</td><td>약 845~895 Mbps</td><td>800 Mbps 이상</td><td>750 Mbps 미만</td><td>800 Mbps</td></tr>
+    <tr><td>10G</td><td>약 8.4~8.9 Gbps</td><td>8.0 Gbps 이상</td><td>7.5 Gbps 미만</td><td>8 Gbps</td></tr>
+    <tr><td>25G</td><td>약 21~22 Gbps</td><td>20 Gbps 이상</td><td>18 Gbps 미만</td><td>20 Gbps (점보 패킷)</td></tr>
+  </table>
+  <ul class="guide">
+    <li><b>TCP 재전송률</b>: 1% 미만이면 양호합니다. 프리셋은 2%(10G 이상 3%)를 넘을 때만 FAIL로 봅니다. 송신 PC의 OS가 값을 주지 않으면 판정에서 제외합니다.</li>
+    <li><b>UDP</b>: 회선 여유보다 높게 보내면 다른 트래픽과 부딪혀 손실이 생기므로 회선의 80~85%로 보냅니다. 손실률 0.5% 미만이면 정상이고, 프리셋은 1%를 넘을 때 FAIL로 봅니다. 실제 수신 대역폭이 목표의 95%(10G 이상 90%) 미만이면 FAIL입니다.</li>
+    <li><b>지연·지터</b>: 부하 때문에 조금 늘어날 수 있습니다. 같은 스위치 안에서 지연 2 ms 미만, 지터 1 ms 미만이면 양호하고, 프리셋은 지연 5 ms, 지터 2 ms를 넘을 때 FAIL로 봅니다.</li>
+    <li><b>측정 방법</b>: 다른 사용자 트래픽은 몰렸다 빠졌다 하므로 30초 이상씩 3회 측정해 중간값으로 판단하세요. 기준보다 많이 낮으면 사용량이 적은 시간대에 다시 측정해 회선 문제인지 사용량 때문인지 구분하세요.</li>
+  </ul>
   {{end}}
 
   <h2 class="charts-h">그래프</h2>

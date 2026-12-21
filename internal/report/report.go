@@ -47,7 +47,8 @@ var tmpl = template.Must(template.New("report").Funcs(template.FuncMap{
 	"upper": strings.ToUpper,
 }).Parse(tmplText))
 
-var checkNames = map[string]string{"bandwidth": "평균 대역폭", "loss": "패킷 손실률", "rtt": "평균 RTT", "jitter": "지터"}
+var checkNames = map[string]string{"bandwidth": "평균 대역폭", "loss": "패킷 손실률", "rtt": "평균 RTT", "jitter": "지터",
+	"retrans": "TCP 재전송률", "target": "목표 대비 수신 대역폭"}
 
 func fmtPct(v float64) string {
 	switch {
@@ -178,6 +179,16 @@ func HTML(w io.Writer, in Input) error {
 		{"최소 / 최대", engine.FormatBits(s.MinBitsPerSec) + " / " + engine.FormatBits(s.MaxBitsPerSec)},
 		{"수신량 (송신량)", engine.FormatBytes(s.Bytes) + " (" + engine.FormatBytes(s.SentBytes) + ")"},
 		{"측정 시간", fmt.Sprintf("%.2f 초", s.DurationSec)},
+	}
+	if p.Protocol == "tcp" {
+		re := "측정 불가 (송신 PC OS가 제공하지 않음)"
+		if s.RetransKnown {
+			re = fmt.Sprintf("%s (%s)", fmtPct(s.RetransPct), engine.FormatBytes(s.RetransBytes))
+		}
+		v.Summary = append(v.Summary, kv{"TCP 재전송", re})
+	}
+	if udp && p.Bandwidth > 0 {
+		v.Summary = append(v.Summary, kv{"목표 대비 수신", fmt.Sprintf("%.1f%% (목표 %s)", s.BitsPerSec*100/float64(p.Bandwidth), engine.FormatBits(float64(p.Bandwidth)))})
 	}
 	if udp {
 		v.Summary = append(v.Summary,

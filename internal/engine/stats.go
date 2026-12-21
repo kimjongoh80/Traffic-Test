@@ -58,6 +58,11 @@ type Summary struct {
 	LossPct         float64 `json:"loss_pct,omitempty"`
 	OutOfOrder      uint64  `json:"out_of_order,omitempty"`
 	JitterMs        float64 `json:"jitter_ms,omitempty"`
+	// TCP only: bytes the sender retransmitted, as a share of bytes it sent.
+	// RetransKnown is false when the sender's OS does not report them.
+	RetransBytes uint64  `json:"retrans_bytes,omitempty"`
+	RetransPct   float64 `json:"retrans_pct,omitempty"`
+	RetransKnown bool    `json:"retrans_known,omitempty"`
 	// Latency (RTT probes, measured under load)
 	Latency *LatencyStats `json:"latency,omitempty"`
 }

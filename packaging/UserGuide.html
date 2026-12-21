@@ -131,18 +131,21 @@
 
 <h2 id="presets">6. 프리셋</h2>
 <p>프리셋의 합격 기준은 <b>운영 중인 내부망</b>을 기준으로 잡았습니다. 양쪽 PC는 인터넷만 연결된 대기 상태이고, 같은 구간을 다른 사용자가 5~10% 정도 쓰고 있다고 가정합니다. 이 환경에서 TCP는 보통 회선 속도의 80~89%가 나오므로, 약 75% 미만처럼 실제 문제로 볼 만한 경우에만 FAIL이 나옵니다. UDP는 다른 트래픽과 부딪히지 않도록 회선의 약 80%로 보냅니다.</p>
+<p>속도별(100M, 1G, 10G, 25G) 드롭다운에서 <b>TCP</b>, <b>UDP</b>, <b>TCP+UDP</b> 중 하나를 고릅니다. <b>TCP+UDP</b>는 TCP 테스트가 끝나면 UDP 테스트를 이어서 실행하고, 둘 다 PASS여야 종합 PASS입니다. 두 결과는 테스트 이력에 각각 저장되며, 시간은 TCP 단계에 입력한 값을 UDP 단계에도 씁니다. 연속 실행 안내의 <b>취소</b>를 누르면 지금 설정만 한 번 실행합니다.</p>
 <table>
   <tr><th>프리셋</th><th>내용</th><th>합격 기준</th></tr>
-  <tr><td>100M TCP 최대</td><td>TCP, 스트림 2, 최대 속도, 30초</td><td>평균 75 Mbps 이상</td></tr>
-  <tr><td>100M UDP 손실</td><td>UDP 80 Mbps, 1460바이트, 30초</td><td>손실 1% 이하, 지터 2 ms 이하</td></tr>
-  <tr><td>1G TCP 최대</td><td>TCP, 스트림 4, 최대 속도, 30초</td><td>평균 750 Mbps 이상</td></tr>
-  <tr><td>1G UDP 손실</td><td>UDP 800 Mbps, 30초</td><td>손실 1% 이하, 지터 2 ms 이하</td></tr>
-  <tr><td>10G TCP</td><td>TCP, 스트림 8, 최대 속도, 30초</td><td>평균 7.5 Gbps 이상</td></tr>
-  <tr><td>25G TCP</td><td>TCP, 스트림 8, 최대 속도, 30초</td><td>평균 18 Gbps 이상</td></tr>
-  <tr><td>25G UDP 점보</td><td>UDP 20 Gbps, 스트림 8, 패킷 8972, 30초</td><td>손실 1% 이하</td></tr>
-  <tr><td>지연 측정</td><td>UDP 10 Mbps(저부하), RTT 50 ms 간격, 60초</td><td>손실 1%, RTT 5 ms, 지터 2 ms 이하</td></tr>
-  <tr><td>장시간 안정성</td><td>TCP 800 Mbps, 스트림 4, 600초</td><td>평균 700 Mbps 이상</td></tr>
+  <tr><td>100M TCP</td><td>TCP, 스트림 2, 최대 속도, 30초</td><td>평균 75 Mbps 이상, 재전송 2% 이하</td></tr>
+  <tr><td>100M UDP</td><td>UDP 80 Mbps, 1460바이트, 30초</td><td>손실 1%, 지터 2 ms 이하, 수신율 95% 이상</td></tr>
+  <tr><td>1G TCP</td><td>TCP, 스트림 4, 최대 속도, 30초</td><td>평균 750 Mbps 이상, 재전송 2% 이하</td></tr>
+  <tr><td>1G UDP</td><td>UDP 800 Mbps, 1460바이트, 30초</td><td>손실 1%, 지터 2 ms 이하, 수신율 95% 이상</td></tr>
+  <tr><td>10G TCP</td><td>TCP, 스트림 8, 최대 속도, 30초</td><td>평균 7.5 Gbps 이상, 재전송 3% 이하</td></tr>
+  <tr><td>10G UDP</td><td>UDP 8 Gbps, 스트림 8, 1460바이트, 30초</td><td>손실 1%, 지터 2 ms 이하, 수신율 90% 이상</td></tr>
+  <tr><td>25G TCP</td><td>TCP, 스트림 8, 최대 속도, 30초</td><td>평균 18 Gbps 이상, 재전송 3% 이하</td></tr>
+  <tr><td>25G UDP</td><td>UDP 20 Gbps, 스트림 8, 점보 8972바이트, 30초</td><td>손실 1% 이하, 수신율 90% 이상</td></tr>
+  <tr><td>지연 측정</td><td>UDP 10 Mbps(저부하), RTT 50 ms 간격, 60초</td><td>손실 1%, RTT 5 ms, 지터 2 ms 이하, 수신율 95% 이상</td></tr>
+  <tr><td>장시간 안정성</td><td>TCP 800 Mbps, 스트림 4, 600초</td><td>평균 700 Mbps 이상, 재전송 1% 이하</td></tr>
 </table>
+<p><b>TCP 재전송</b>은 송신 PC(Server)가 다시 보낸 데이터의 비율로, OS가 알려 주는 값을 씁니다(Windows 10 1703 이상, macOS, Linux). OS가 값을 주지 않으면 그 항목은 "측정 불가"로 표시되고 판정에서 빠집니다. <b>UDP 수신율</b>은 실제로 받은 대역폭이 목표 대역폭의 몇 %인지입니다.</p>
 <h3>Ping 프리셋</h3>
 <p>스위치·라우터는 ping에 CPU로 응답하고 응답 속도를 제한하므로, 장비를 통과하는 트래픽보다 기준을 느슨하게 잡았습니다.</p>
 <table>
@@ -163,7 +166,7 @@
   <tr><td>지터</td><td>UDP: 패킷 도착 간격의 흔들림(RFC 3550). TCP: RTT 변동</td></tr>
   <tr><td>패킷 손실</td><td>UDP: 보낸 패킷 중 도착하지 않은 비율, 순서 뒤바뀜 포함. TCP는 재전송으로 손실이 보정되므로 RTT 측정 패킷의 손실률을 표시</td></tr>
 </table>
-<p><b>합격 기준</b>을 열고 최소 대역폭, 최대 손실, 최대 RTT, 최대 지터를 입력하면 그래프에 빨간 점선이 그려지고, 테스트가 끝나면 <b>PASS / FAIL</b>과 항목별 결과가 표시됩니다. 비워 둔 항목은 판정하지 않습니다.</p>
+<p><b>합격 기준</b>을 열고 최소 대역폭, 최대 손실, 최대 RTT, 최대 지터, 최대 TCP 재전송, UDP 최소 수신율을 입력하면 그래프에 빨간 점선이 그려지고, 테스트가 끝나면 <b>PASS / FAIL</b>과 항목별 결과가 표시됩니다. 비워 둔 항목은 판정하지 않습니다. 보고서에는 TCP와 UDP를 어떤 기준으로 정상 판단하는지 설명이 함께 들어갑니다.</p>
 <p>모든 결과는 Server와 Client 양쪽에 자동 저장되고 <b>테스트 이력</b>에서 다시 열 수 있습니다.</p>
 <ul>
   <li>Windows: 프로그램 폴더 안 <code>results</code> 폴더 (쓰기 권한이 없으면 <code>사용자 폴더\J-TrafficAnalysis\results</code>)</li>

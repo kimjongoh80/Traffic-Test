@@ -75,6 +75,7 @@ type trafficGroup struct {
 	stop     atomic.Bool
 	wg       sync.WaitGroup
 	counters []*streamCounter // receiver counters or sender counters
+	tcpSend  []net.Conn       // TCP sender connections, for retransmit counters
 }
 
 func newTrafficGroup(n int) *trafficGroup {
@@ -89,6 +90,11 @@ func (g *trafficGroup) totals() []StreamTotals {
 	out := make([]StreamTotals, len(g.counters))
 	for i, c := range g.counters {
 		out[i] = StreamTotals{Stream: i, Bytes: c.bytes.Load(), Packets: c.packets.Load()}
+		if i < len(g.tcpSend) {
+			if re, sent, ok := tcpRetrans(g.tcpSend[i]); ok {
+				out[i].RetransBytes, out[i].OSSentBytes, out[i].RetransKnown = re, sent, true
+			}
+		}
 	}
 	return out
 }
@@ -97,6 +103,7 @@ func (g *trafficGroup) totals() []StreamTotals {
 
 func (g *trafficGroup) startTCPSenders(conns []net.Conn, p TestParams) {
 	perStream := float64(p.Bandwidth) / float64(len(conns))
+	g.tcpSend = conns
 	for i, c := range conns {
 		g.wg.Add(1)
 		go func(i int, c net.Conn) {

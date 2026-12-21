@@ -319,6 +319,21 @@ func summarize(res *Result, sender, receiver []StreamTotals) {
 		s.Bytes += r.Bytes
 		s.Streams = append(s.Streams, st)
 	}
+	if res.Params.Protocol == "tcp" && len(sender) > 0 {
+		known, re, sent := true, uint64(0), uint64(0)
+		for _, t := range sender {
+			known = known && t.RetransKnown
+			re += t.RetransBytes
+			sent += t.OSSentBytes
+		}
+		if sent == 0 {
+			sent = s.SentBytes
+		}
+		if known && sent > 0 {
+			s.RetransKnown, s.RetransBytes = true, re
+			s.RetransPct = float64(re) * 100 / float64(sent)
+		}
+	}
 	if udp {
 		for _, iv := range res.Intervals {
 			s.OutOfOrder += iv.Sum.OutOfOrder
